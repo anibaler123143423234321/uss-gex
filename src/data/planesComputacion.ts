@@ -256,8 +256,8 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     precio: 'S/ 550',
     precioNota: 'Pago total: 3 meses de S/ 100 + S/ 250 final',
     insignia: 'Certificado',
-    // Confirmado por el CINF: inscripciones hasta el día de inicio
-    fechaLimite: '2027-01-04T23:59',
+    // Las solicitudes cierran el 15 de diciembre como en las demás opciones; el 4 de enero es el inicio
+    fechaLimite: '2026-12-15T23:59',
     etapas: [
       { duracion: '3 meses', periodo: 'Enero – Marzo', costo: 'S/ 100 por mes', detalle: 'Clases en vivo los viernes de 7:00 a 10:00 p. m.' },
       { duracion: '4 meses', periodo: 'Abril – Julio', costo: 'Gratis', detalle: 'Plataforma Cisco · un curso por mes' },

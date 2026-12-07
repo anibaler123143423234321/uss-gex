@@ -316,7 +316,7 @@ function fichaPlan(plan: PlanOpcion): string {
   return lineas.join('\n');
 }
 
-/** Cada opción tiene su plazo: el Programa GEX recibe inscripciones hasta su día de inicio */
+/** El plazo de solicitud de cada opción, tal como lo guarda la configuración */
 const plazosPorPlan = (planes: PlanOpcion[]) =>
   planes.map((p) => `• **${p.nombre.replace(/\n+/g, ' ')}:** ${formatearFechaLimite(p.fechaLimite)}`).join('\n');
 

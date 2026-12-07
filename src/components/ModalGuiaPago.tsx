@@ -17,6 +17,11 @@ export interface ModalGuiaPagoProps {
   abierto: boolean;
   onCerrar: () => void;
   tabInicial?: 'bancos' | 'modalidades' | 'tramites';
+  /**
+   * Desde el asterisco (*) de un plan: solo el trámite de ese documento, sin las otras pestañas.
+   * El Centro pidió que el del certificado muestre solo el modelo de trámite del certificado.
+   */
+  soloTramite?: 'certificado' | 'constancia';
 }
 
 interface GuiaTab {
@@ -119,9 +124,12 @@ export default function ModalGuiaPago({
   abierto,
   onCerrar,
   tabInicial = 'bancos',
+  soloTramite,
 }: ModalGuiaPagoProps) {
-  const [tabActiva, setTabActiva] = useState<'bancos' | 'modalidades' | 'tramites'>(tabInicial);
-  const [tramiteDocId, setTramiteDocId] = useState<string>('const-dig');
+  const [tabElegida, setTabActiva] = useState<'bancos' | 'modalidades' | 'tramites'>(tabInicial);
+  const tabActiva = soloTramite ? 'tramites' : tabElegida;
+  const tramitesVisibles = soloTramite ? TRAMITES_DOCS.filter((d) => d.tipo === soloTramite) : TRAMITES_DOCS;
+  const [tramiteDocId, setTramiteDocId] = useState<string>(tramitesVisibles[0].id);
   const [copiadoBcp, setCopiadoBcp] = useState(false);
   const [imagenZoom, setImagenZoom] = useState<string | null>(null);
 
@@ -129,8 +137,9 @@ export default function ModalGuiaPago({
   useEffect(() => {
     if (abierto) {
       setTabActiva(tabInicial);
+      setTramiteDocId((soloTramite ? TRAMITES_DOCS.filter((d) => d.tipo === soloTramite) : TRAMITES_DOCS)[0].id);
     }
-  }, [abierto, tabInicial]);
+  }, [abierto, tabInicial, soloTramite]);
 
   // Manejo de tecla Escape y bloqueo de scroll
   useEffect(() => {
@@ -163,7 +172,7 @@ export default function ModalGuiaPago({
   };
 
   const tramiteSeleccionado =
-    TRAMITES_DOCS.find((d) => d.id === tramiteDocId) ?? TRAMITES_DOCS[0];
+    tramitesVisibles.find((d) => d.id === tramiteDocId) ?? tramitesVisibles[0];
 
   return (
     <div
@@ -187,10 +196,14 @@ export default function ModalGuiaPago({
               </span>
             </div>
             <h3 id="modal-pago-titulo" className="mt-1 text-base sm:text-lg font-extrabold text-white leading-tight">
-              Cómo pagar el derecho de trámite y tasas administrativas
+              {soloTramite
+                ? `Cómo pagar el derecho de trámite ${soloTramite === 'certificado' ? 'del certificado' : 'de la constancia'}`
+                : 'Cómo pagar el derecho de trámite y tasas administrativas'}
             </h3>
             <p className="text-xs text-blue-100/90 hidden sm:block">
-              Guía oficial paso a paso con imágenes del Campus Virtual y entidades bancarias.
+              {soloTramite
+                ? `Elige si lo quieres digital o impreso y búscalo así en el Campus Virtual.`
+                : 'Guía oficial paso a paso con imágenes del Campus Virtual y entidades bancarias.'}
             </p>
           </div>
 
@@ -205,7 +218,8 @@ export default function ModalGuiaPago({
           </button>
         </div>
 
-        {/* Selector de pestañas */}
+        {/* Selector de pestañas (no aparece cuando se abre para un solo trámite) */}
+        {!soloTramite && (
         <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-slate-200 bg-slate-50/80 shrink-0">
           <div className="flex flex-wrap gap-2" role="tablist">
             {TABS.map((t) => {
@@ -231,6 +245,7 @@ export default function ModalGuiaPago({
             })}
           </div>
         </div>
+        )}
 
         {/* Contenido scrolleable */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
@@ -372,8 +387,8 @@ export default function ModalGuiaPago({
               </div>
 
               {/* Selector de tipo de trámite */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {TRAMITES_DOCS.map((doc) => {
+              <div className={`grid grid-cols-2 gap-2 ${tramitesVisibles.length > 2 ? 'sm:grid-cols-4' : ''}`}>
+                {tramitesVisibles.map((doc) => {
                   const elegido = doc.id === tramiteDocId;
                   return (
                     <button

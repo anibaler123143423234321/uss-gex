@@ -76,8 +76,10 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
   const [modalPagoAbierto, setModalPagoAbierto] = useState(false);
   const [tabPagoInicial, setTabPagoInicial] = useState<'bancos' | 'modalidades' | 'tramites'>('bancos');
 
-  const abrirGuiaPago = (tab: 'bancos' | 'modalidades' | 'tramites' = 'bancos') => {
+  const [tramitePago, setTramitePago] = useState<'certificado' | 'constancia' | undefined>();
+  const abrirGuiaPago = (tab: 'bancos' | 'modalidades' | 'tramites' = 'bancos', plan?: PlanOpcion) => {
     setTabPagoInicial(tab);
+    setTramitePago(plan ? tramiteDelPlan(plan) : undefined);
     setModalPagoAbierto(true);
   };
 
@@ -149,7 +151,7 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
               numero={i + 1}
               filas={filasIncluye}
               onElegir={() => onPlan(p.id)}
-              onVerDetallesPago={() => abrirGuiaPago('tramites')}
+              onVerDetallesPago={() => abrirGuiaPago('tramites', p)}
             />
           ))}
         </div>
@@ -173,6 +175,7 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
         abierto={modalPagoAbierto}
         onCerrar={() => setModalPagoAbierto(false)}
         tabInicial={tabPagoInicial}
+        soloTramite={tramitePago}
       />
     </div>
   );
@@ -406,6 +409,11 @@ function TituloSeccion({ children }: { children: ReactNode }) {
   return <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{children}</p>;
 }
 
+/** El trámite que se paga en ese plan: el certificado si lo emite; si no (validación), la constancia */
+function tramiteDelPlan(plan: PlanOpcion): 'certificado' | 'constancia' {
+  return plan.certificado.emite ? 'certificado' : 'constancia';
+}
+
 /** "Sí (50 horas) *", "Sí *" o "No", como en la pizarra; el asterisco es la tasa */
 function textoDocumento(d: DocumentoEmitidoGex): string {
   if (!d.emite) return 'No';
@@ -449,7 +457,7 @@ function DocumentosEmitidos({
           }`}
         >
           <Info className="w-3 h-3 text-uss-blue shrink-0" />
-          <span>* Ver cómo pagar el derecho de trámite</span>
+          <span>* Ver cómo pagar el derecho de trámite {tramiteDelPlan(plan) === 'certificado' ? 'del certificado' : 'de la constancia'}</span>
         </button>
       )}
     </div>
@@ -991,9 +999,11 @@ function RegistroPlan({
   const [error, setError] = useState('');
   const [modalPago, setModalPago] = useState(false);
   const [tabPago, setTabPago] = useState<'bancos' | 'modalidades' | 'tramites'>('bancos');
+  const [tramitePago, setTramitePago] = useState<'certificado' | 'constancia' | undefined>();
 
-  const abrirGuiaPago = (tab: 'bancos' | 'modalidades' | 'tramites' = 'bancos') => {
+  const abrirGuiaPago = (tab: 'bancos' | 'modalidades' | 'tramites' = 'bancos', conPlan = false) => {
     setTabPago(tab);
+    setTramitePago(conPlan ? tramiteDelPlan(plan) : undefined);
     setModalPago(true);
   };
 
@@ -1193,7 +1203,7 @@ function RegistroPlan({
       <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] items-start">
         {/* En el celular el formulario va primero: el resumen ya se vio en la lista */}
         <div className="order-2 lg:order-1 w-full">
-          <ResumenPlan plan={plan} onVerDetallesPago={() => abrirGuiaPago('tramites')} />
+          <ResumenPlan plan={plan} onVerDetallesPago={() => abrirGuiaPago('tramites', true)} />
         </div>
 
         {enviada ? (
@@ -1680,6 +1690,7 @@ function RegistroPlan({
 
       <ModalGuiaPago
         abierto={modalPago}
+        soloTramite={tramitePago}
         onCerrar={() => setModalPago(false)}
         tabInicial={tabPago}
       />
