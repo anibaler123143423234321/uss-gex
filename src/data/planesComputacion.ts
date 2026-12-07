@@ -133,7 +133,7 @@ export const iconoPlan = (nombre: string): LucideIcon => ICONOS_PLAN[nombre] ?? 
  */
 export const COMPARATIVA_OFICIAL: Record<PlanOpcionId, ItemIncluyeGex[]> = {
   gex: [
-    { texto: 'Sesiones en vivo por Zoom', activo: true },
+    { texto: 'Sesiones en vivo en el Aula USS', activo: true },
     { texto: 'Sesiones asincrónicas', activo: true },
     { texto: 'Certificado Cisco NetAcad', activo: true, obligatorio: true },
     { texto: 'Evaluación integral', activo: true },

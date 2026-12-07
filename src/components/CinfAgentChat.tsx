@@ -359,7 +359,7 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
     const p = plan('protech');
     return p ? `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}` : null;
   }
-  if (tiene('gex', 'curso de acreditacion', 'cisco', 'netacad', 'etapa', 'cronograma', 'zoom', 'master')) {
+  if (tiene('gex', 'curso de acreditacion', 'cisco', 'netacad', 'etapa', 'cronograma', 'zoom', 'aula', 'master')) {
     const p = plan('gex');
     return p ? `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}` : null;
   }
