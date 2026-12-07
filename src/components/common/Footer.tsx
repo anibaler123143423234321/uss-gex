@@ -19,7 +19,7 @@ export const Footer: React.FC<FooterProps> = ({ variant = 'compact', className =
               href="https://campus.uss.edu.pe/CampusNet5/Login.aspx"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-uss-blue hover:underline inline-flex items-center gap-1"
+              className="hover:text-uss-blue hover:underline inline-flex items-center gap-1 min-h-11 lg:min-h-0"
             >
               Campus Virtual
               <ExternalLink className="w-3 h-3 opacity-60" />
@@ -29,7 +29,7 @@ export const Footer: React.FC<FooterProps> = ({ variant = 'compact', className =
               href="https://www.aulauss.edu.pe/"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-uss-blue hover:underline inline-flex items-center gap-1"
+              className="hover:text-uss-blue hover:underline inline-flex items-center gap-1 min-h-11 lg:min-h-0"
             >
               Aula Virtual
               <ExternalLink className="w-3 h-3 opacity-60" />
@@ -39,7 +39,7 @@ export const Footer: React.FC<FooterProps> = ({ variant = 'compact', className =
               href="https://wa.me/51986724506"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1"
+              className="text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1 min-h-11 lg:min-h-0"
             >
               <MessageCircle className="w-3 h-3" />
               WhatsApp CINF
@@ -60,7 +60,7 @@ export const Footer: React.FC<FooterProps> = ({ variant = 'compact', className =
             href="https://campus.uss.edu.pe/CampusNet5/Login.aspx"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-uss-blue hover:underline inline-flex items-center gap-0.5"
+            className="hover:text-uss-blue hover:underline inline-flex items-center gap-0.5 min-h-11 lg:min-h-0"
           >
             Campus Virtual
             <ExternalLink className="w-2.5 h-2.5 opacity-60" />
@@ -70,7 +70,7 @@ export const Footer: React.FC<FooterProps> = ({ variant = 'compact', className =
             href="https://www.aulauss.edu.pe/"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-uss-blue hover:underline inline-flex items-center gap-0.5"
+            className="hover:text-uss-blue hover:underline inline-flex items-center gap-0.5 min-h-11 lg:min-h-0"
           >
             Aula Virtual
             <ExternalLink className="w-2.5 h-2.5 opacity-60" />
@@ -80,7 +80,7 @@ export const Footer: React.FC<FooterProps> = ({ variant = 'compact', className =
             href="https://wa.me/51986724506"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1 font-semibold"
+            className="text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1 font-semibold min-h-11 lg:min-h-0"
           >
             <MessageCircle className="w-2.5 h-2.5" />
             WhatsApp

@@ -431,7 +431,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
             </h4>
             <p
               className={`text-[11px] 2xl:text-[13px] grande:text-sm leading-tight mt-0.5 grande:mt-1 ${
-                ocupaTodoElAncho ? '' : 'truncate'
+                ocupaTodoElAncho ? '' : 'line-clamp-2'
               } ${esAprobado ? 'text-slate-700 font-medium' : 'text-slate-500'}`}
               title={esAprobado ? `✓ ${curso.tagApproved}` : curso.descripcion}
             >
@@ -555,7 +555,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
               </button>
             </div>
         ) : (
-          <div className="p-2.5 sm:p-3 grande:p-4 grid grid-cols-1 sm:grid-cols-2 gap-2 grande:gap-3 min-h-0 flex-1">
+          <div className={`p-2.5 sm:p-3 grande:p-4 grid grid-cols-1 sm:grid-cols-2 gap-2 grande:gap-3 min-h-0 flex-1`}>
             {cursosLista.map((c, idx) => renderCurso(c, idx, cursosLista.length))}
           </div>
         )}
@@ -709,7 +709,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
               <button
                 onClick={handleCopyCode}
                 type="button"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 grande:px-2 rounded bg-slate-100 hover:bg-slate-200 text-[10px] grande:text-xs font-semibold text-slate-600 transition cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-11 px-3 rounded-lg text-xs lg:min-h-0 lg:px-1.5 lg:py-0.5 lg:rounded lg:text-[10px] grande:px-2 grande:text-xs bg-slate-100 hover:bg-slate-200 font-semibold text-slate-600 transition cursor-pointer"
                 title="Copiar código universitario"
               >
                 {copiedCode ? (

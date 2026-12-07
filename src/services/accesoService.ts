@@ -9,7 +9,7 @@ import type { EstudianteGEX } from '../types/estudiante';
 const CLAVE_ACCESO = 'gex.acceso';
 
 /** Dónde está la API: VITE_API_URL si se fijó; si no, según desde dónde se abrió el portal. */
-function baseApi(): string {
+export function baseApi(): string {
   const fija = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
   if (fija) return fija.replace(/\/+$/, '');
   // Desplegado aparte: la API vive en el dominio del ecosistema (CORS lo permite)

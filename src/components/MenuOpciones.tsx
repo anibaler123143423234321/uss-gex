@@ -20,7 +20,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from 'lucide-react';
-import ModalGuiaPago from './ModalGuiaPago';
+import ModalGuiaPago, { type PagoDelPlan, type TabGuiaPago } from './ModalGuiaPago';
 import {
   ACCION_PLAN,
   CONTACTO_CINF,
@@ -74,12 +74,12 @@ interface Props {
 export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación en Computación', planes, estudiante, onEntrar, config, plan, onPlan }: Props) {
   const elegido = planes.find((p) => p.id === plan) ?? null;
   const [modalPagoAbierto, setModalPagoAbierto] = useState(false);
-  const [tabPagoInicial, setTabPagoInicial] = useState<'bancos' | 'modalidades' | 'tramites'>('bancos');
+  const [tabPagoInicial, setTabPagoInicial] = useState<TabGuiaPago>('bancos');
 
-  const [tramitePago, setTramitePago] = useState<'certificado' | 'constancia' | undefined>();
-  const abrirGuiaPago = (tab: 'bancos' | 'modalidades' | 'tramites' = 'bancos', plan?: PlanOpcion) => {
+  const [planPago, setPlanPago] = useState<PlanOpcion | undefined>();
+  const abrirGuiaPago = (tab: TabGuiaPago = 'bancos', plan?: PlanOpcion) => {
     setTabPagoInicial(tab);
-    setTramitePago(plan ? tramiteDelPlan(plan) : undefined);
+    setPlanPago(plan);
     setModalPagoAbierto(true);
   };
 
@@ -151,7 +151,7 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
               numero={i + 1}
               filas={filasIncluye}
               onElegir={() => onPlan(p.id)}
-              onVerDetallesPago={() => abrirGuiaPago('tramites', p)}
+              onVerDetallesPago={() => abrirGuiaPago('programa', p)}
             />
           ))}
         </div>
@@ -160,7 +160,7 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
             <span>{LEYENDA_PAGO}</span>
             <button
               type="button"
-              onClick={() => abrirGuiaPago('modalidades')}
+              onClick={() => abrirGuiaPago('tramites')}
               className="inline-flex items-center gap-1 font-bold text-uss-blue hover:text-blue-800 underline underline-offset-2 cursor-pointer transition"
             >
               <Info className="w-3.5 h-3.5" />
@@ -175,7 +175,7 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
         abierto={modalPagoAbierto}
         onCerrar={() => setModalPagoAbierto(false)}
         tabInicial={tabPagoInicial}
-        soloTramite={tramitePago}
+        {...guiaDelPlan(planPago)}
       />
     </div>
   );
@@ -188,7 +188,7 @@ function PrecioPlan({ plan }: { plan: PlanOpcion }) {
   const precioRegularFormateado = plan.precio.replace(/^S\/(\d)/, 'S/ $1');
 
   return (
-    <div className="w-full text-center flex flex-col items-center justify-center">
+    <div className="w-full text-center flex flex-col items-center justify-start">
       <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1">
         <p className="text-3xl font-extrabold tracking-tight text-slate-900 leading-none">
           {descuento?.precioFinal && <span className="sr-only">Con descuento: </span>}
@@ -218,7 +218,7 @@ function PrecioPlan({ plan }: { plan: PlanOpcion }) {
         </p>
       )}
       <p className={`mt-1 text-sm font-semibold text-center ${estaPlazoVencido(plan.fechaLimite) ? 'text-rose-600' : 'text-slate-700'}`}>
-        {estaPlazoVencido(plan.fechaLimite) ? 'Plazo finalizado' : 'Solicitudes'} {formatearFechaLimite(plan.fechaLimite)}
+        {estaPlazoVencido(plan.fechaLimite) ? 'Plazo finalizado' : 'Solicitudes'} {plazoSinCorte(formatearFechaLimite(plan.fechaLimite))}
       </p>
       {plan.programa && (
         <div className="mt-3 w-full">
@@ -228,6 +228,9 @@ function PrecioPlan({ plan }: { plan: PlanOpcion }) {
     </div>
   );
 }
+
+/** La hora del plazo no se parte en dos líneas: «· 11:59 p. m.» baja entera o no baja */
+const plazoSinCorte = (texto: string) => texto.replace(/ · (.+)$/, (_, hora: string) => ` ·\u00a0${hora.replace(/ /g, '\u00a0')}`);
 
 const MESES_CORTOS_INICIO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
@@ -414,7 +417,78 @@ function tramiteDelPlan(plan: PlanOpcion): 'certificado' | 'constancia' {
   return plan.certificado.emite ? 'certificado' : 'constancia';
 }
 
-/** "Sí (50 horas) *", "Sí *" o "No", como en la pizarra; el asterisco es la tasa */
+/** El precio como se muestra en la guía: "S/340" del panel queda "S/ 340" */
+const precioLegible = (precio: string) => precio.trim().replace(/^S\/\.?\s*/i, 'S/ ');
+
+/**
+ * El pago de la opción misma, aparte del trámite de su documento. Los conceptos son los oficiales;
+ * los pasos salen del proceso del plan, que se edita en el panel.
+ */
+function pagoDelPlan(plan: PlanOpcion): PagoDelPlan {
+  const nombre = plan.nombre.replace(/\n+/g, ' ');
+  const conDocumento = tramiteDelPlan(plan) === 'certificado' ? 'y el certificado' : 'y la constancia';
+  const pagaDocumento = plan.certificado.requierePago || plan.constancia.requierePago;
+  const cola = pagaDocumento ? ` ${conDocumento}` : '';
+  const pasoDelPago = 'Todo se paga con tu código de estudiante en los canales autorizados.';
+  const cuotas = plan.programa?.cuotas;
+  if (cuotas) {
+    return {
+      tipo: 'cuotas',
+      nombre,
+      cuotas,
+      titulo: `Cómo pagar el programa${cola}`,
+      subtitulo: `El programa se paga en ${cuotas.length} cuotas.${pagaDocumento ? ` El ${tramiteDelPlan(plan)} es un trámite aparte.` : ''} ${pasoDelPago}`,
+      etiqueta: 'Cuotas del programa',
+      corta: 'Cuotas',
+    };
+  }
+  if (plan.id === 'protech') {
+    return {
+      tipo: 'modalidades',
+      nombre,
+      resumen: plan.resumen,
+      titulo: `Cómo pagar tus cursos${cola}`,
+      subtitulo: `Cada curso y el taller se pagan según la modalidad que elijas. ${pasoDelPago}`,
+      etiqueta: 'Cursos y modalidades',
+      corta: 'Cursos',
+    };
+  }
+  const esExamen = plan.id === 'validacion';
+  return {
+    tipo: 'unico',
+    nombre,
+    concepto: esExamen ? 'Derecho de examen de certificación' : 'Trámite de resolución de convalidación',
+    monto: precioLegible(plan.precio),
+    pasos: plan.proceso,
+    titulo: esExamen ? `Cómo pagar el examen${cola}` : `Cómo pagar la convalidación${cola}`,
+    subtitulo: `${esExamen ? 'El derecho de examen se programa si apruebas la entrevista.' : 'El pago se programa cuando el Centro revisa tus documentos.'}${pagaDocumento ? ` La ${tramiteDelPlan(plan)} es un trámite aparte.` : ''} ${pasoDelPago}`,
+    etiqueta: esExamen ? 'Derecho de examen' : 'Derecho de convalidación',
+    corta: esExamen ? 'Examen' : 'Convalidación',
+  };
+}
+
+/** Lo que la guía de pago muestra de un plan: lo que cuesta y, si se paga, el trámite de su documento */
+function guiaDelPlan(plan?: PlanOpcion) {
+  if (!plan) return {};
+  const pagaDocumento = plan.certificado.requierePago || plan.constancia.requierePago;
+  return {
+    soloTramite: pagaDocumento ? tramiteDelPlan(plan) : undefined,
+    pago: pagoDelPlan(plan),
+  };
+}
+
+/** El texto del enlace: lo que cuesta la opción y, con asterisco, el documento que también se paga */
+function textoGuiaPago(plan: PlanOpcion): string {
+  const pagaDocumento = plan.certificado.requierePago || plan.constancia.requierePago;
+  const documento = pagaDocumento ? (tramiteDelPlan(plan) === 'certificado' ? ' y el certificado' : ' y la constancia') : '';
+  const que =
+    plan.programa?.cuotas ? 'el programa'
+    : plan.id === 'protech' ? 'los cursos'
+    : plan.id === 'validacion' ? 'el examen'
+    : 'la convalidación';
+  return `${pagaDocumento ? '* ' : ''}Ver cómo pagar ${que}${documento}`;
+}
+
 function textoDocumento(d: DocumentoEmitidoGex): string {
   if (!d.emite) return 'No';
   return `Sí${d.detalle ? ` (${d.detalle})` : ''}${d.requierePago ? ' *' : ''}`;
@@ -430,7 +504,6 @@ function DocumentosEmitidos({
   onVerDetallesPago?: () => void;
   compacto?: boolean;
 }) {
-  const tienePago = plan.certificado.requierePago || plan.constancia.requierePago;
   return (
     <div className={compacto ? 'space-y-1 text-xs' : 'space-y-1.5'}>
       <div className="grid grid-cols-2 gap-2">
@@ -442,13 +515,13 @@ function DocumentosEmitidos({
             <p className={compacto ? 'text-[10px] text-slate-500 uppercase font-semibold' : 'text-xs text-slate-500'}>
               {etiqueta}
             </p>
-            <p className={`font-bold leading-snug truncate ${compacto ? 'text-xs' : 'text-sm'} ${d.emite ? 'text-slate-900' : 'text-slate-500'}`}>
+            <p className={`font-bold leading-snug ${compacto ? 'text-xs' : 'text-sm'} ${d.emite ? 'text-slate-900' : 'text-slate-500'}`}>
               {textoDocumento(d)}
             </p>
           </div>
         ))}
       </div>
-      {tienePago && onVerDetallesPago && (
+      {onVerDetallesPago && (
         <button
           type="button"
           onClick={onVerDetallesPago}
@@ -457,7 +530,7 @@ function DocumentosEmitidos({
           }`}
         >
           <Info className="w-3 h-3 text-uss-blue shrink-0" />
-          <span>* Ver cómo pagar el derecho de trámite {tramiteDelPlan(plan) === 'certificado' ? 'del certificado' : 'de la constancia'}</span>
+          <span>{textoGuiaPago(plan)}</span>
         </button>
       )}
     </div>
@@ -704,7 +777,7 @@ function ResumenPlan({ plan, onVerDetallesPago }: { plan: PlanOpcion; onVerDetal
           )}
         </div>
         <p className={`mt-0.5 text-[11px] font-semibold text-center ${estaPlazoVencido(plan.fechaLimite) ? 'text-rose-600' : 'text-slate-600'}`}>
-          {estaPlazoVencido(plan.fechaLimite) ? 'Plazo finalizado' : `Solicitudes ${formatearFechaLimite(plan.fechaLimite)}`}
+          {estaPlazoVencido(plan.fechaLimite) ? 'Plazo finalizado' : `Solicitudes ${plazoSinCorte(formatearFechaLimite(plan.fechaLimite))}`}
         </p>
       </div>
 
@@ -998,12 +1071,12 @@ function RegistroPlan({
   const [enviada, setEnviada] = useState(() => yaEnviada(estudiante?.codUniv, plan.id));
   const [error, setError] = useState('');
   const [modalPago, setModalPago] = useState(false);
-  const [tabPago, setTabPago] = useState<'bancos' | 'modalidades' | 'tramites'>('bancos');
-  const [tramitePago, setTramitePago] = useState<'certificado' | 'constancia' | undefined>();
+  const [tabPago, setTabPago] = useState<TabGuiaPago>('bancos');
+  const [conPlanPago, setConPlanPago] = useState(false);
 
-  const abrirGuiaPago = (tab: 'bancos' | 'modalidades' | 'tramites' = 'bancos', conPlan = false) => {
+  const abrirGuiaPago = (tab: TabGuiaPago = 'bancos', conPlan = false) => {
     setTabPago(tab);
-    setTramitePago(conPlan ? tramiteDelPlan(plan) : undefined);
+    setConPlanPago(conPlan);
     setModalPago(true);
   };
 
@@ -1203,7 +1276,7 @@ function RegistroPlan({
       <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] items-start">
         {/* En el celular el formulario va primero: el resumen ya se vio en la lista */}
         <div className="order-2 lg:order-1 w-full">
-          <ResumenPlan plan={plan} onVerDetallesPago={() => abrirGuiaPago('tramites', true)} />
+          <ResumenPlan plan={plan} onVerDetallesPago={() => abrirGuiaPago('programa', true)} />
         </div>
 
         {enviada ? (
@@ -1440,7 +1513,7 @@ function RegistroPlan({
                     </div>
                     <button
                       type="button"
-                      onClick={() => abrirGuiaPago('bancos')}
+                      onClick={() => abrirGuiaPago('programa', true)}
                       className="font-bold text-uss-blue hover:underline shrink-0 cursor-pointer"
                     >
                       Ver guía oficial →
@@ -1541,7 +1614,7 @@ function RegistroPlan({
                     </div>
                     <button
                       type="button"
-                      onClick={() => abrirGuiaPago('bancos')}
+                      onClick={() => abrirGuiaPago('programa', true)}
                       className="font-bold text-uss-blue hover:underline shrink-0 cursor-pointer"
                     >
                       Ver guía oficial →
@@ -1690,7 +1763,7 @@ function RegistroPlan({
 
       <ModalGuiaPago
         abierto={modalPago}
-        soloTramite={tramitePago}
+        {...guiaDelPlan(conPlanPago ? plan : undefined)}
         onCerrar={() => setModalPago(false)}
         tabInicial={tabPago}
       />

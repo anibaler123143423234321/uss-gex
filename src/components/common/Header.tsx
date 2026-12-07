@@ -82,7 +82,8 @@ export const Header: React.FC<HeaderProps> = ({
           />
           <div className="border-l border-slate-200 pl-2.5 min-w-0">
             <h1 className="text-sm font-bold text-uss-blue leading-tight truncate">
-              {titulo} {subtitulo}
+              <span className="hidden sm:inline">{titulo} </span>
+              {subtitulo}
             </h1>
             <p className="text-[11px] lg:text-[10px] text-slate-500 truncate">Portal oficial de verificación</p>
           </div>

@@ -47,6 +47,13 @@ export interface DocumentoEmitidoGex {
  * Datos fijos de un programa con fecha de inicio (el Programa GEX). No los edita el panel: el backend
  * no los guarda, así que siempre rigen los de PLANES_COMPUTACION.
  */
+/** Una cuota del programa, con la fecha en que vence según la programación de pagos del Centro */
+export interface CuotaPrograma {
+  numero: number;
+  monto: number;
+  vence: string;
+}
+
 export interface ProgramaFijo {
   /** yyyy-mm-dd */
   inicio: string;
@@ -54,6 +61,8 @@ export interface ProgramaFijo {
   horario: string;
   /** Condiciones que el estudiante debe saber antes de inscribirse */
   condiciones: string[];
+  /** Finanzas las programa a mano: el estudiante no las programa en el Campus */
+  cuotas?: CuotaPrograma[];
 }
 
 /** Una tarjeta del Menú de opciones. Se edita en el panel; los 4 id son fijos. */
@@ -270,6 +279,12 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
       condiciones: [
         'Sección única: no hay otro horario ni otra sección.',
         'Sin descuentos: el precio ya está rebajado.',
+      ],
+      cuotas: [
+        { numero: 1, monto: 100, vence: 'Hasta el 4 de enero' },
+        { numero: 2, monto: 100, vence: '4 de febrero' },
+        { numero: 3, monto: 100, vence: '4 de marzo' },
+        { numero: 4, monto: 250, vence: 'Agosto' },
       ],
     },
     requisitos: [],
