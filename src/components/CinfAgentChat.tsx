@@ -12,11 +12,11 @@ import {
   CONTACTO_CINF,
   DOCUMENTOS_PLAN,
   NOTA_COSTOS,
-  PLAZO_SOLICITUD,
   PLANES_COMPUTACION,
   POLITICAS_GEX,
   LEYENDA_PAGO,
   formatearFechaLimite,
+  formatearInicio,
   type PlanOpcion,
 } from '../data/planesComputacion';
 import type { EstudianteGEX } from '../types/estudiante';
@@ -288,6 +288,14 @@ function fichaPlan(plan: PlanOpcion): string {
     `• **Requisito previo:** ${plan.requisitoPrincipal || 'Ninguno'}`,
     `• **Acreditación:** ${plan.formaAcreditacion}`,
   ];
+  if (plan.programa) {
+    lineas.push(
+      `• **Inicio:** ${formatearInicio(plan.programa.inicio)}`,
+      `• **Duración:** ${plan.programa.duracion}`,
+      `• **Clases:** ${plan.programa.horario}`
+    );
+    plan.programa.condiciones.forEach((c) => lineas.push(`• ${c}`));
+  }
   plan.etapas.forEach((e) => lineas.push(`• **${e.periodo}:** ${e.costo} — ${e.detalle}`));
   if (plan.requisitos.length) {
     lineas.push('', '**Requisitos:**');
@@ -308,6 +316,10 @@ function fichaPlan(plan: PlanOpcion): string {
   return lineas.join('\n');
 }
 
+/** Cada opción tiene su plazo: el Programa GEX recibe inscripciones hasta su día de inicio */
+const plazosPorPlan = (planes: PlanOpcion[]) =>
+  planes.map((p) => `• **${p.nombre.replace(/\n+/g, ' ')}:** ${formatearFechaLimite(p.fechaLimite)}`).join('\n');
+
 const COMO_INSCRIBIRSE = 'Para registrarte entra a **Menú de opciones**, elige la opción y pulsa su botón (Inscripción, Entrevista, Solicitud o Ver horarios).';
 
 /** Responde preguntas sobre las formas de acreditar; null si la consulta no trata de eso */
@@ -318,7 +330,7 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
 
   // Temas transversales primero: "plazo de la validación" pregunta por el plazo, no por la validación
   if (tiene('plazo', 'fecha limite', 'hasta cuando', 'cuando vence')) {
-    return `📅 **Plazo para presentar la solicitud**\nEn las 4 opciones puedes presentar tu solicitud **${PLAZO_SOLICITUD}**.\n\nEl curso de acreditación (Programa GEX) se lleva en los meses no curriculares: enero a marzo y agosto.\n\n${COMO_INSCRIBIRSE}`;
+    return `📅 **Plazo para presentar la solicitud**\n${plazosPorPlan(planes)}\n\n${COMO_INSCRIBIRSE}`;
   }
   if (tiene('certificado', 'constancia', 'diploma')) {
     const lineas = planes.map(
@@ -337,6 +349,11 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
   if (tiene('validacion', 'validar', 'examen', 'sin cursar', 'experiencia laboral', 'entrevista')) {
     const p = plan('validacion');
     return p ? `${fichaPlan(p)}\n\nEmpieza con una entrevista previa; luego rindes el examen de certificación, sin llevar clases.\n\n${COMO_INSCRIBIRSE}` : null;
+  }
+  // Antes que PROTECH: "¿qué horario tiene el GEX?" pregunta por el GEX, no por los horarios de PROTECH
+  if (tiene('gex', 'viernes', 'cuando empieza', 'cuando inicia', 'fecha de inicio')) {
+    const p = plan('gex');
+    if (p) return `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}`;
   }
   if (tiene('protech', 'ruta', 'taller de certificacion', 'mos', 'horario')) {
     const p = plan('protech');
@@ -361,7 +378,7 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
     return `💳 **¿Cuándo se paga?**\nPrimero te inscribes y subes tus documentos. El Centro de Informática revisa tu solicitud y se programa el pago de la tasa; recién ahí pagas.\n• **Validación:** pagas antes de rendir el examen.\n• **Convalidación:** pagas después de que se verifican tus documentos.\n\nSi ya pagaste, puedes subir tu comprobante al inscribirte (es opcional).`;
   }
   if (tiene('inscrib', 'registr', 'matricul', 'adjunt', 'archivo', 'documento', 'subir')) {
-    return `📝 **Cómo te inscribes**\n1. Entra a **Menú de opciones**.\n2. Elige tu forma de acreditar y pulsa **Inscribirme**.\n3. Deja tu celular; en validación y convalidación sube además cada documento requerido (PDF, JPG o PNG, hasta 5 MB cada uno).\n\nEl Centro de Informática recibe tu solicitud, programa el pago y te contacta por WhatsApp o correo. Plazo: ${PLAZO_SOLICITUD}.`;
+    return `📝 **Cómo te inscribes**\n1. Entra a **Menú de opciones**.\n2. Elige tu forma de acreditar y pulsa **Inscribirme**.\n3. Deja tu celular; en validación y convalidación sube además cada documento requerido (PDF, JPG o PNG, hasta 5 MB cada uno).\n\nEl Centro de Informática recibe tu solicitud, programa el pago y te contacta por WhatsApp o correo.\n\n**Plazos:**\n${plazosPorPlan(planes)}`;
   }
   if (tiene('opcion', 'forma', 'acredit', 'como hago', 'que puedo')) {
     const lineas = planes.map((p, i) => `${i + 1}. **${p.nombre.replace(/\n+/g, ' ')}** (${p.precio}) — ${p.resumen}`);

@@ -43,6 +43,19 @@ export interface DocumentoEmitidoGex {
   requierePago: boolean;
 }
 
+/**
+ * Datos fijos de un programa con fecha de inicio (el Programa GEX). No los edita el panel: el backend
+ * no los guarda, así que siempre rigen los de PLANES_COMPUTACION.
+ */
+export interface ProgramaFijo {
+  /** yyyy-mm-dd */
+  inicio: string;
+  duracion: string;
+  horario: string;
+  /** Condiciones que el estudiante debe saber antes de inscribirse */
+  condiciones: string[];
+}
+
 /** Una tarjeta del Menú de opciones. Se edita en el panel; los 4 id son fijos. */
 export interface PlanOpcion {
   id: PlanOpcionId;
@@ -74,6 +87,7 @@ export interface PlanOpcion {
   textoBoton: string;
   /** Sin descuento si falta */
   descuento?: DescuentoPlan;
+  programa?: ProgramaFijo;
 }
 
 // Íconos que se pueden elegir en el panel. La misma lista valida el backend
@@ -99,14 +113,14 @@ export interface ItemCronogramaPizarra {
  * Suma total exacta: 100 + 100 + 100 + 0 + 0 + 0 + 0 + 250 = S/ 550.00.
  */
 export const CRONOGRAMA_GEX_PIZARRA: ItemCronogramaPizarra[] = [
-  { mes: 'Enero 2027', monto: '100.00', montoNumero: 100, esCero: false, detalle: 'Clases virtuales y talleres' },
-  { mes: 'Feb 2027', monto: '100.00', montoNumero: 100, esCero: false, detalle: 'Clases virtuales y talleres' },
-  { mes: 'Marzo 2027', monto: '100.00', montoNumero: 100, esCero: false, detalle: 'Clases virtuales y master class' },
-  { mes: 'Abr', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Asincrónico · Curso CISCO' },
-  { mes: 'May', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Asincrónico · Curso CISCO' },
-  { mes: 'Jun', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Asincrónico · Curso CISCO' },
-  { mes: 'Jul', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Asincrónico · Curso CISCO' },
-  { mes: 'Agosto', monto: '250.00', montoNumero: 250, esCero: false, detalle: 'Resolución de casos y evaluación final', esSeparador: true },
+  { mes: 'Enero 2027', monto: '100.00', montoNumero: 100, esCero: false, detalle: 'Clases los viernes, 7 a 10 p. m.' },
+  { mes: 'Feb 2027', monto: '100.00', montoNumero: 100, esCero: false, detalle: 'Clases los viernes, 7 a 10 p. m.' },
+  { mes: 'Marzo 2027', monto: '100.00', montoNumero: 100, esCero: false, detalle: 'Clases los viernes, 7 a 10 p. m.' },
+  { mes: 'Abr', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Plataforma Cisco · 1 curso' },
+  { mes: 'May', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Plataforma Cisco · 1 curso' },
+  { mes: 'Jun', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Plataforma Cisco · 1 curso' },
+  { mes: 'Jul', monto: '0.00', montoNumero: 0, esCero: true, detalle: 'Plataforma Cisco · 1 curso' },
+  { mes: 'Agosto', monto: '250.00', montoNumero: 250, esCero: false, detalle: 'Examen de certificación de Google', esSeparador: true },
 ];
 
 export const TOTAL_CRONOGRAMA_GEX = '550.00';
@@ -238,16 +252,26 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     acento: '#073299',
     etiqueta: 'Curso de acreditación',
     nombre: 'Programa GEX',
-    resumen: 'Clases virtuales, curso CISCO y evaluación final en los meses no curriculares.',
+    resumen: 'Programa único del año: 8 meses desde el 4 de enero, con clases en vivo los viernes de 7 a 10 p. m.',
     precio: 'S/ 550',
     precioNota: 'Pago total: 3 meses de S/ 100 + S/ 250 final',
     insignia: 'Certificado',
-    fechaLimite: '2026-12-15T23:59',
+    // Confirmado por el CINF: inscripciones hasta el día de inicio
+    fechaLimite: '2027-01-04T23:59',
     etapas: [
-      { duracion: '3 meses', periodo: 'Enero – Marzo', costo: 'S/ 100 por mes', detalle: 'Clases virtuales, talleres y master class' },
-      { duracion: '4 meses', periodo: 'Abril – Julio', costo: 'Gratis', detalle: 'Asincrónico · Curso CISCO' },
-      { duracion: '1 mes', periodo: 'Agosto', costo: 'S/ 250', detalle: 'Resolución de casos aplicados' },
+      { duracion: '3 meses', periodo: 'Enero – Marzo', costo: 'S/ 100 por mes', detalle: 'Clases en vivo los viernes de 7:00 a 10:00 p. m.' },
+      { duracion: '4 meses', periodo: 'Abril – Julio', costo: 'Gratis', detalle: 'Plataforma Cisco · un curso por mes' },
+      { duracion: '1 mes', periodo: 'Agosto', costo: 'S/ 250', detalle: 'Examen de certificación de Google' },
     ],
+    programa: {
+      inicio: '2027-01-04',
+      duracion: '8 meses',
+      horario: 'Viernes de 7:00 a 10:00 p. m.',
+      condiciones: [
+        'Sección única: no hay otro horario ni otra sección.',
+        'Sin descuentos: el precio ya está rebajado.',
+      ],
+    },
     requisitos: [],
     incluye: COMPARATIVA_OFICIAL.gex,
     ...MATRIZ_OFICIAL.gex,
@@ -330,7 +354,7 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     ...MATRIZ_OFICIAL.protech,
     documento: 'Certificación Internacional Microsoft Office',
     proceso: [
-      'Eliges el cronograma y el turno que prefieres.',
+      'Dejas tus datos y revisas los horarios de tu carrera en la consulta de cursos.',
       'El Centro de Informática te confirma la sección y el horario disponibles.',
       'Te matriculas en tus cursos y en el taller de certificación.',
     ],
@@ -355,9 +379,6 @@ export const TURNOS_CINF = [
   { clave: 'tarde', etiqueta: 'Tarde', detalle: 'Lunes a viernes · 2:00 p. m. – 6:00 p. m.' },
   { clave: 'sabado', etiqueta: 'Sábado', detalle: 'Sábados · 9:00 a. m. – 12:00 p. m.' },
 ] as const;
-
-/** Cronogramas de PROTECH XP según la pizarra: el mismo curso en 3, 2 o 1 mes */
-export const CRONOGRAMAS_PROTECH = ['3 meses', '2 meses', '1 mes'] as const;
 
 /** Leyenda de los asteriscos de la matriz oficial */
 export const LEYENDA_PAGO = '* Requiere el pago de la tasa administrativa oficial.';
@@ -425,6 +446,14 @@ export function formatearFechaLimite(fechaIso?: string): string {
   return `hasta el ${dia} de ${mes} · ${hora12}${minutos} ${periodo}`;
 }
 
+/** "2027-01-04" → "lunes 4 de enero de 2027" */
+export function formatearInicio(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const fecha = new Date(y, (m || 1) - 1, d || 1);
+  if (isNaN(fecha.getTime())) return iso;
+  return fecha.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
+}
+
 export function estaPlazoVencido(fechaIso?: string): boolean {
   if (!fechaIso) return false;
   try {
@@ -435,8 +464,6 @@ export function estaPlazoVencido(fechaIso?: string): boolean {
   }
 }
 
-/** Fecha límite para presentar la solicitud en las 4 opciones (la indicó el Centro de Informática) */
-export const PLAZO_SOLICITUD = 'hasta el 15 de diciembre';
 
 /** Políticas generales del documento que el estudiante debe conocer antes de registrarse */
 export const POLITICAS_GEX: string[] = [
@@ -455,6 +482,27 @@ export const CONTACTO_CINF = {
   direccion: 'Elías Aguirre N.° 933, 1.er piso — Chiclayo',
   horario: 'Lunes a viernes · 8:00 a. m. – 1:00 p. m. y 2:00 p. m. – 6:00 p. m. | Sábados · 9:00 a. m. – 12:00 p. m.',
 };
+
+/** Consulta pública de cursos y secciones del CINF (proyecto uss-consulta-curso, servido por el portal) */
+export const URL_CONSULTA_CURSOS = 'https://informatica-uss.vercel.app/consulta-cursos';
+
+// El padrón GEX abrevia algunas escuelas; la consulta solo reconoce el nombre completo de la carrera
+const CARRERA_EN_CONSULTA: Record<string, string> = {
+  'Adm. y Marketing': 'Administración y Marketing',
+  'Ing. Civil': 'Ingeniería Civil',
+  'Ing. Industrial': 'Ingeniería Industrial',
+  'Ing. Sistemas e Informática': 'Ingeniería de Sistemas',
+};
+
+/**
+ * La consulta de cursos con la carrera del estudiante ya elegida (?carrera=). Sin escuela, la
+ * consulta completa: una carrera que no reconoce dejaría la tabla vacía.
+ */
+export function urlHorariosDeEscuela(escuela?: string): string {
+  const limpia = (escuela ?? '').trim();
+  const carrera = CARRERA_EN_CONSULTA[limpia] ?? limpia;
+  return carrera ? `${URL_CONSULTA_CURSOS}?carrera=${encodeURIComponent(carrera)}` : URL_CONSULTA_CURSOS;
+}
 
 /** Completa los planes guardados con los oficiales; siempre salen los 4, en el orden oficial (Opción 1 a 4). */
 /**
@@ -497,6 +545,8 @@ export function mezclarPlanes(guardados: unknown): PlanOpcion[] {
       textoBoton: guardado.textoBoton || oficial.textoBoton,
       certificado: normalizarDocumento(guardado.certificado, oficial.certificado),
       constancia: normalizarDocumento(guardado.constancia, oficial.constancia),
+      // Fijo en el código: el panel no lo edita
+      programa: oficial.programa,
     };
   });
 }
@@ -525,6 +575,8 @@ function precioConDescuento(precio: string, porcentaje: number): string | null {
 
 /** Copia del cálculo de GexPlanesEditor en ecosistema-cinf, que lo usa para la vista previa */
 export function descuentoVigente(plan: PlanOpcion, hoy = hoyEnLima()): DescuentoVigente | null {
+  // El Programa GEX no admite descuentos (el precio ya está rebajado), aunque el panel active uno
+  if (plan.programa) return null;
   const d = plan.descuento;
   if (!d?.activo || !(d.porcentaje >= 1 && d.porcentaje <= 99) || !d.inicio || !d.fin) return null;
   if (hoy < d.inicio || hoy > d.fin) return null;

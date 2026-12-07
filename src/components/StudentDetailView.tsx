@@ -34,7 +34,7 @@ import {
   consultarSolicitudesEstudiante,
   type SolicitudEstadoEstudiante,
 } from '../services/solicitudesService';
-import { CONTACTO_CINF, PLANES_COMPUTACION, iconoPlan, type PlanOpcion } from '../data/planesComputacion';
+import { CONTACTO_CINF, PLANES_COMPUTACION } from '../data/planesComputacion';
 
 const ACADEMIC_SEAL = `${import.meta.env.BASE_URL}academic-seal.svg`;
 
@@ -42,8 +42,6 @@ interface Props {
   estudiante: EstudianteGEX;
   onBack: () => void;
   onOpenComoAcreditar?: () => void;
-  /** Planes del panel (tbl_gex_config): se resumen cuando el estudiante aún no inicia */
-  planes?: PlanOpcion[];
   etiquetaAcreditacion?: string;
 }
 
@@ -160,8 +158,7 @@ function formatFecha(fechaIso?: string): string {
   }
 }
 
-export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcreditar, planes: planesPanel, etiquetaAcreditacion }: Props) {
-  const planesResumen = planesPanel && planesPanel.length > 0 ? planesPanel : PLANES_COMPUTACION;
+export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcreditar, etiquetaAcreditacion }: Props) {
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [solicitudes, setSolicitudes] = useState<SolicitudEstadoEstudiante[]>([]);
   const [cargandoSolicitudes, setCargandoSolicitudes] = useState<boolean>(true);
@@ -523,20 +520,18 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
             />
           )}
 
-          {/* Gráfica circular de cursos aprobados: sin cursos no hay avance que mostrar */}
-          {caso !== 'sin-cursos' && (
-            <DonaCursos
-              total={totalMeta}
-              aprobados={aprobados}
-              className="w-24 h-24 2xl:w-28 2xl:h-28 grande:w-32 grande:h-32 mx-auto sm:mx-0 shrink-0"
-            />
-          )}
+          {/* Gráfica circular de cursos aprobados: también sin cursos, en 0 %, para que vea desde dónde parte */}
+          <DonaCursos
+            total={totalMeta}
+            aprobados={aprobados}
+            className="w-24 h-24 2xl:w-28 2xl:h-28 grande:w-32 grande:h-32 mx-auto sm:mx-0 shrink-0"
+          />
 
           <div className="min-w-0 flex-1 text-center sm:text-left relative">
             {encabezado}
           </div>
 
-          {(caso === 'en-curso' || solicitudActiva) && (
+          {(caso !== 'acreditado' || solicitudActiva) && (
             <div className="sm:self-end shrink-0 relative">
               {botonMenuOpciones}
             </div>
@@ -544,8 +539,8 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
         </div>
 
         {/* Cuerpo del panel */}
-        {caso === 'sin-cursos' ? (
-          solicitudActiva ? (
+        {/* Sin cursos y con una solicitud enviada: su seguimiento. Si no, los cursos (pendientes en 0 %) */}
+        {caso === 'sin-cursos' && solicitudActiva ? (
             <div className="p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-3 min-h-0 flex-1">
               <p className="text-sm text-slate-600 max-w-md">
                 Ya enviaste una solicitud al Centro de Informática. Revisa en qué paso va.
@@ -559,52 +554,6 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
                 <span>Ver estado de mi solicitud</span>
               </button>
             </div>
-          ) : (
-            /* Aún no inicia: en vez de una ilustración, las formas reales de acreditar con su precio */
-            <div className="p-3.5 sm:p-4 grande:p-6 flex flex-col gap-3 grande:gap-4 min-h-0 flex-1">
-              <h4 className="text-sm grande:text-base font-bold text-slate-800">
-                Puedes acreditar Computación de {planesResumen.length} formas
-              </h4>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 grande:gap-3">
-                {planesResumen.map((p) => {
-                  const IconPlan = iconoPlan(p.icono);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={onOpenComoAcreditar}
-                        className="gex-card w-full h-full text-left rounded-xl bg-white ring-1 ring-slate-200 hover:ring-uss-blue/40 hover:shadow-md p-3 grande:p-4 flex items-start gap-3 cursor-pointer"
-                      >
-                        <span
-                          className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: `${p.acento}14`, color: p.acento }}
-                          aria-hidden="true"
-                        >
-                          <IconPlan className="w-5 h-5" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[11px] grande:text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            {p.etiqueta}
-                          </span>
-                          <span className="block text-sm grande:text-base font-bold text-slate-900 leading-snug">{p.nombre}</span>
-                          <span className="block text-xs grande:text-sm text-slate-600 leading-snug mt-0.5 line-clamp-2">
-                            {p.resumen}
-                          </span>
-                        </span>
-                        <span className="text-sm grande:text-base font-extrabold text-uss-blue whitespace-nowrap">{p.precio}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="mt-auto pt-1 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:justify-between">
-                <p className="text-xs grande:text-sm text-slate-600">
-                  Compara requisitos, certificados y fechas antes de elegir.
-                </p>
-                {botonMenuOpciones}
-              </div>
-            </div>
-          )
         ) : (
           <div className="p-2.5 sm:p-3 grande:p-4 grid grid-cols-1 sm:grid-cols-2 gap-2 grande:gap-3 min-h-0 flex-1">
             {cursosLista.map((c, idx) => renderCurso(c, idx, cursosLista.length))}

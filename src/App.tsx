@@ -47,10 +47,19 @@ const FORMAS_DE_ENTRAR = [
   { clave: 'correo', titulo: 'Correo', ejemplo: 'tucorreo@uss.edu.pe' },
 ] as const;
 
-/** "S/ 120" → 120. Devuelve null si el texto del panel no trae un número */
-function montoDe(precio: string): number | null {
-  const n = Number(precio.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : null;
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+
+/**
+ * El plazo de solicitud más cercano que aún no vence, como "15 dic". Reemplaza al precio "desde":
+ * las cuatro formas no se comparan por costo (una dura meses, otra es un trámite) y la cifra confundía.
+ */
+function proximoPlazo(fechas: (string | undefined)[]): string | null {
+  const ahora = Date.now();
+  const proxima = fechas
+    .map((f) => (f ? new Date(f) : null))
+    .filter((d): d is Date => !!d && !isNaN(d.getTime()) && d.getTime() > ahora)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  return proxima ? `${proxima.getDate()} ${MESES_CORTOS[proxima.getMonth()]}` : null;
 }
 
 export default function App() {
@@ -151,11 +160,12 @@ export default function App() {
   const formasDeEntrar = FORMAS_DE_ENTRAR.filter(
     ({ clave }) => ambasApagadas || (clave === 'codigo' ? config.searchByCode !== false : config.searchByEmail !== false)
   );
-  const planMasBarato = config.planes
-    .map((p) => ({ nombre: p.nombre, monto: montoDe(p.precio) }))
-    .filter((p): p is { nombre: string; monto: number } => p.monto !== null)
-    .sort((a, b) => a.monto - b.monto)[0];
-  const precioMinimo = planMasBarato ? `S/ ${planMasBarato.monto}` : null;
+  const plazo = proximoPlazo(config.planes.map((p) => p.fechaLimite));
+  const cifras = [
+    { valor: total === null ? '—' : total.toLocaleString('es-PE'), etiqueta: 'estudiantes en el programa' },
+    { valor: String(config.planes.length), etiqueta: 'formas de acreditar Computación' },
+    ...(plazo ? [{ valor: plazo, etiqueta: 'último día para solicitar' }] : []),
+  ];
 
   const portada = (
     /* PORTADA: una pantalla azul con el buscador, los datos en vivo y la foto del campus.
@@ -201,26 +211,16 @@ export default function App() {
                   </ul>
                 </div>
 
-                <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-white/20 pt-5">
-                  <div>
-                    <dt className="sr-only">Estudiantes GEX registrados</dt>
-                    <dd className="text-2xl sm:text-3xl font-extrabold tabular-nums">
-                      {total === null ? '—' : total.toLocaleString('es-PE')}
-                    </dd>
-                    <dd className="text-xs sm:text-sm text-blue-100 mt-1">estudiantes GEX</dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">Formas de acreditar</dt>
-                    <dd className="text-2xl sm:text-3xl font-extrabold tabular-nums">{config.planes.length}</dd>
-                    <dd className="text-xs sm:text-sm text-blue-100 mt-1">formas de acreditar Computación</dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">Precio más bajo</dt>
-                    <dd className="text-2xl sm:text-3xl font-extrabold tabular-nums">{precioMinimo ?? '—'}</dd>
-                    <dd className="text-xs sm:text-sm text-blue-100 mt-1">
-                      {planMasBarato ? `desde, por ${planMasBarato.nombre.toLowerCase()}` : 'según la forma que elijas'}
-                    </dd>
-                  </div>
+                <dl
+                  className={`mt-9 grid gap-4 border-t border-white/20 pt-5 ${cifras.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
+                >
+                  {cifras.map(({ valor, etiqueta }) => (
+                    // dt antes que dd para los lectores de pantalla; en pantalla la cifra va arriba
+                    <div key={etiqueta} className="flex flex-col-reverse justify-end">
+                      <dt className="text-xs sm:text-sm text-blue-100 mt-1">{etiqueta}</dt>
+                      <dd className="text-2xl sm:text-3xl font-extrabold tabular-nums">{valor}</dd>
+                    </div>
+                  ))}
                 </dl>
               </div>
 
@@ -350,7 +350,6 @@ export default function App() {
               estudiante={selected}
               onBack={salir}
               onOpenComoAcreditar={() => setMostrarComoAcreditar(true)}
-              planes={config.planes}
               etiquetaAcreditacion={config.menuBadge || 'Acreditación en Computación'}
             />
           </main>

@@ -18,12 +18,12 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
 } from 'lucide-react';
 import ModalGuiaPago from './ModalGuiaPago';
 import {
   ACCION_PLAN,
   CONTACTO_CINF,
-  CRONOGRAMAS_PROTECH,
   DOCUMENTOS_PLAN,
   LEYENDA_OBLIGATORIO,
   LEYENDA_PAGO,
@@ -39,6 +39,9 @@ import {
   type DocumentoPlan,
   type PlanOpcion,
   type PlanOpcionId,
+  urlHorariosDeEscuela,
+  formatearInicio,
+  type ProgramaFijo,
 } from '../data/planesComputacion';
 import { registrarSolicitud, revisarAdjunto, subirAdjunto, type AdjuntoSolicitud } from '../services/solicitudesService';
 import AccesoGex from './AccesoGex';
@@ -214,6 +217,45 @@ function PrecioPlan({ plan }: { plan: PlanOpcion }) {
       <p className={`mt-1 text-sm font-semibold text-center ${estaPlazoVencido(plan.fechaLimite) ? 'text-rose-600' : 'text-slate-700'}`}>
         {estaPlazoVencido(plan.fechaLimite) ? 'Plazo finalizado' : 'Solicitudes'} {formatearFechaLimite(plan.fechaLimite)}
       </p>
+      {plan.programa && (
+        <div className="mt-3 w-full">
+          <DatosPrograma programa={plan.programa} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MESES_CORTOS_INICIO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+
+/** Inicio, duración y horario del Programa GEX, con sus condiciones (sección única, sin descuentos) */
+function DatosPrograma({ programa, compacto = false }: { programa: ProgramaFijo; compacto?: boolean }) {
+  const [y, m, d] = programa.inicio.split('-').map(Number);
+  const inicioCorto = `${d} ${MESES_CORTOS_INICIO[m - 1] ?? ''} ${y}`;
+  const datos = [
+    { termino: 'Inicio', valor: inicioCorto, completo: formatearInicio(programa.inicio) },
+    { termino: 'Duración', valor: programa.duracion },
+    { termino: 'Clases', valor: programa.horario },
+  ];
+
+  return (
+    <div className="w-full">
+      {/* Inicio y duración lado a lado; el horario, más largo, en su propia fila */}
+      <dl className={`grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50 text-left ${compacto ? 'px-2.5 py-2' : 'px-3 py-2.5'}`}>
+        {datos.map(({ termino, valor, completo }) => (
+          <div key={termino} className={`min-w-0 ${termino === 'Clases' ? 'col-span-2' : ''}`}>
+            <dt className={`font-semibold uppercase tracking-wide text-slate-500 ${compacto ? 'text-[9px]' : 'text-[10px]'}`}>{termino}</dt>
+            <dd className={`font-bold text-slate-900 leading-snug ${compacto ? 'text-[11px]' : 'text-xs'}`} title={completo}>
+              {valor}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <ul className={`mt-1.5 text-slate-600 leading-snug ${compacto ? 'text-[10px]' : 'text-xs'}`}>
+        {programa.condiciones.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -658,6 +700,8 @@ function ResumenPlan({ plan, onVerDetallesPago }: { plan: PlanOpcion; onVerDetal
         </p>
       </div>
 
+      {plan.programa && <DatosPrograma programa={plan.programa} compacto />}
+
       {/* 2. Matriz oficial: Dirigido a, Requisito y Acreditación compactos */}
       <DatosMatriz plan={plan} compacto />
 
@@ -941,7 +985,6 @@ function RegistroPlan({
   const [archivos, setArchivos] = useState<Record<string, File | null>>({});
   const [turno, setTurno] = useState('');
   const [fechaEntrevista, setFechaEntrevista] = useState('');
-  const [cronograma, setCronograma] = useState('');
   const [autoriza, setAutoriza] = useState(false);
   const [enviando, setEnviando] = useState<'' | 'subiendo' | 'registrando'>('');
   const [enviada, setEnviada] = useState(() => yaEnviada(estudiante?.codUniv, plan.id));
@@ -960,14 +1003,15 @@ function RegistroPlan({
   const accion = ACCION_PLAN[plan.id];
   const declaracion = DECLARACION[plan.id];
   const documentos = DOCUMENTOS_PLAN[plan.id] ?? [];
-  // La entrevista y los horarios necesitan saber en qué turno contactar al estudiante
-  const pideTurno = accion === 'entrevista' || accion === 'horarios';
+  // La entrevista necesita saber en qué turno contactar al estudiante. Los horarios no: el
+  // cronograma y el turno los elige en la consulta de cursos, que ya los publica por sección.
+  const pideTurno = accion === 'entrevista';
   const turnoElegido = TURNOS_CINF.find((t) => t.clave === turno);
   const TEXTO_ENVIO: Record<typeof accion, string> = {
     inscripcion: 'Enviar',
     entrevista: 'Solicitar entrevista',
     solicitud: 'Enviar solicitud',
-    horarios: 'Solicitar horario',
+    horarios: 'Enviar y ver horarios',
   };
   const TITULO_EXITO: Record<typeof accion, string> = {
     inscripcion: 'Tu inscripción quedó registrada',
@@ -976,20 +1020,17 @@ function RegistroPlan({
     horarios: 'Recibimos tu solicitud de horario',
   };
 
-  const tieneDosPasos = plan.id !== 'gex';
+  // PROTECH XP es un solo paso: deja sus datos y pasa a la consulta de cursos
+  const tieneDosPasos = plan.id !== 'gex' && accion !== 'horarios';
   const tituloPaso2 =
     accion === 'entrevista'
       ? 'Tu entrevista previa'
-      : accion === 'horarios'
-        ? 'Cronograma y turno'
-        : 'Tus documentos';
+      : 'Tus documentos';
 
   const textoBotonAvanzar =
     accion === 'entrevista'
       ? 'Selecciona tu entrevista'
-      : accion === 'horarios'
-        ? 'Elegir cronograma y turno'
-        : 'Adjuntar documentos';
+      : 'Adjuntar documentos';
 
   const validarPaso1 = (): string => {
     if (!alumno) return 'Primero verifica tu correo con el código que te enviamos.';
@@ -1015,7 +1056,6 @@ function RegistroPlan({
     }
     if (pideTurno && !turnoElegido) return accion === 'entrevista' ? 'Elige el turno para tu entrevista.' : 'Elige el turno que prefieres.';
     if (accion === 'entrevista' && !fechaEntrevista) return 'Elige el día para tu entrevista en el calendario.';
-    if (accion === 'horarios' && !cronograma) return 'Elige el cronograma que prefieres.';
     if (declaracion && !declara) return `Marca: "${declaracion}"`;
     for (const doc of documentos) {
       const archivo = archivos[doc.clave];
@@ -1102,7 +1142,6 @@ function RegistroPlan({
           tipo: accion,
           ...(turnoElegido ? { turno: `${turnoElegido.etiqueta} (${turnoElegido.detalle})` } : {}),
           ...(fechaEntrevista ? { fechaEntrevista: formatearDiaLargo(fechaEntrevista) } : {}),
-          ...(cronograma ? { cronograma } : {}),
           ...(declaracion ? { noMatriculado: true } : {}),
           ...(correoPersonal.trim() ? { correoPersonal: correoPersonal.trim() } : {}),
           autorizaDatos: true,
@@ -1223,13 +1262,26 @@ function RegistroPlan({
                 >
                   Nueva solicitud
                 </button>
-                <button
-                  type="button"
-                  onClick={onVolver}
-                  className="h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition cursor-pointer"
-                >
-                  Listo
-                </button>
+                {accion === 'horarios' ? (
+                  // Con la solicitud ya guardada, el estudiante ve las secciones abiertas de su carrera
+                  <a
+                    href={urlHorariosDeEscuela(alumno?.escuela)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="gex-btn h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition inline-flex items-center gap-2"
+                  >
+                    Ver horarios de mi carrera
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onVolver}
+                    className="h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition cursor-pointer"
+                  >
+                    Listo
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -1510,28 +1562,14 @@ function RegistroPlan({
                     </div>
                   )}
 
-                  {accion === 'horarios' && (
-                    <div className="mb-3">
-                      <p className="text-sm font-semibold text-slate-800 mb-1.5">Cronograma</p>
-                      <OpcionesChip
-                        opciones={CRONOGRAMAS_PROTECH.map((c) => ({ clave: c, etiqueta: c, detalle: 'Sesiones en vivo por Zoom' }))}
-                        valor={cronograma}
-                        onChange={setCronograma}
-                        color={plan.acento}
-                      />
-                    </div>
-                  )}
-
                   {pideTurno && (
                     <div className="mb-2.5">
                       <p className="text-xs font-semibold text-slate-800 mb-1">
-                        {accion === 'entrevista' ? 'Turno para tu entrevista' : 'Turno que prefieres'}
+                        Turno para tu entrevista
                       </p>
                       <OpcionesChip opciones={[...TURNOS_CINF]} valor={turno} onChange={setTurno} color={plan.acento} />
                       <p className="mt-1 text-[11px] text-slate-500">
-                        {accion === 'entrevista'
-                          ? 'Elige el turno y luego selecciona tu día en el calendario.'
-                          : 'El Centro de Informática te confirma la sección y el horario disponibles.'}
+                        Elige el turno y luego selecciona tu día en el calendario.
                       </p>
                     </div>
                   )}
