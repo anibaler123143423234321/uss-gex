@@ -85,13 +85,6 @@ export default function AccesoGex({ variante, onEntrar, config, inputId = 'gex-i
     setError('');
     try {
       const enviado = await accesoService.solicitarCodigo(limpio);
-      // Solo desarrollo: el backend omitió el código. Entramos directo, sin el paso de los 6 dígitos.
-      if (enviado.omitir) {
-        const estudiante = await accesoService.validarCodigo(enviado.referencia, '000000');
-        guardarPendiente(null);
-        onEntrar(estudiante);
-        return;
-      }
       const nuevo = { ...enviado, identificador: limpio, venceEn: Date.now() + enviado.minutos * 60_000 };
       guardarPendiente(nuevo);
       setPendiente(nuevo);
