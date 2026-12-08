@@ -58,7 +58,8 @@ export async function registrarSolicitud(s: NuevaSolicitud): Promise<void> {
   await accesoService.registrarSolicitud({ plan: s.plan, celular: s.celular, datos: s.datos, adjuntos: s.adjuntos });
 }
 
-export type EstadoSolicitudGex = 'solicitada' | 'en_atencion' | 'asignada' | 'aprobada' | 'rechazada';
+/** Los 5 pasos de la lámina GEX (migración v43): el estado es el último paso cumplido. */
+export type EstadoSolicitudGex = 'autorizada' | 'pagos_programados' | 'pago_verificado' | 'habilitada' | 'en_clases' | 'rechazada';
 
 export interface SolicitudEstadoEstudiante {
   id: number;
@@ -105,7 +106,7 @@ export async function consultarSolicitudesEstudiante(codUniv: string): Promise<S
             id: 0,
             cod_univ: codigo,
             plan: pid,
-            estado: 'solicitada',
+            estado: 'autorizada',
             paso: 1,
             comentario: 'Tu solicitud ha sido recibida con éxito y está en espera de revisión.',
             created_at: fechaEnvio,

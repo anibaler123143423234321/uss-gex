@@ -60,45 +60,66 @@ interface Curso {
   tagApproved: string;
 }
 
-// Pasos oficiales del flujo de atención GEX CINF
+// Los 5 pasos de la lámina «Proceso de inscripción y habilitación» (migración v43).
+// El estado guardado es el último paso cumplido: con «autorizada» el paso 1 está listo
+// y el 2 en curso.
 const PASOS_TRAMITE = [
-  {
-    paso: 1,
-    clave: 'solicitada',
-    titulo: 'Solicitud registrada',
-    subtitulo: 'Recepción CINF',
-    descripcion: 'Tus datos e inscripción fueron registrados con éxito.',
-  },
-  {
-    paso: 2,
-    clave: 'en_atencion',
-    titulo: 'Revisión y Finanzas',
-    subtitulo: 'Habilitación académica',
-    descripcion: 'Se valida tu expediente y se programan los cargos correspondientes.',
-  },
-  {
-    paso: 3,
-    clave: 'asignada',
-    titulo: 'Asignación académica',
-    subtitulo: 'Grupo y horario CINF',
-    descripcion: 'El Centro de Informática te asigna grupo, horario y acceso a plataformas.',
-  },
-  {
-    paso: 4,
-    clave: 'aprobada',
-    titulo: 'Acreditación final',
-    subtitulo: 'Registro de nota',
-    descripcion: 'Evaluación aprobada y expedición oficial de la constancia de acreditación.',
-  },
-];
+  { paso: 1, clave: 'autorizada', titulo: 'Autorización de participación', subtitulo: 'Confirmas por el portal' },
+  { paso: 2, clave: 'pagos_programados', titulo: 'Programación de pagos', subtitulo: 'Coordinación y Finanzas' },
+  { paso: 3, clave: 'pago_verificado', titulo: 'Pago de la primera cuota', subtitulo: 'Envías tu voucher' },
+  { paso: 4, clave: 'habilitada', titulo: 'Registro y habilitación', subtitulo: 'Acceso a Aula USS' },
+  { paso: 5, clave: 'en_clases', titulo: 'Inicio de clases', subtitulo: 'Primera sesión' },
+] as const;
 
-function getPasoActual(sol: SolicitudEstadoEstudiante): number {
-  if (sol.estado === 'aprobada') return 4;
-  if (sol.estado === 'asignada') return 3;
-  if (sol.estado === 'en_atencion') return 2;
-  if (sol.estado === 'solicitada') return 1;
-  return Math.min(4, Math.max(1, sol.paso || 1));
+/** Pasos cumplidos. Una solicitud rechazada conserva solo la autorización del estudiante. */
+function getPasosCumplidos(sol: SolicitudEstadoEstudiante): number {
+  return PASOS_TRAMITE.find((p) => p.clave === sol.estado)?.paso ?? 1;
 }
+
+/** Lo que pasa a continuación, según el último paso cumplido */
+function getQueSigue(sol: SolicitudEstadoEstudiante): string[] {
+  if (sol.estado === 'rechazada') {
+    return [
+      'El Centro de Informática observó tu solicitud: lee la observación de arriba.',
+      `Escríbenos a ${CONTACTO_CINF.correo} o por WhatsApp para regularizarla.`,
+    ];
+  }
+  switch (getPasosCumplidos(sol)) {
+    case 1:
+      return [
+        'La Coordinación y Finanzas programan tus cuotas.',
+        'Te avisamos a tu correo institucional cuando estén listas para pagar.',
+      ];
+    case 2:
+      return [
+        'Paga la primera cuota con tu código de estudiante en los canales autorizados.',
+        `Envía el voucher a ${CONTACTO_CINF.correo} con tu nombre y código.`,
+      ];
+    case 3:
+      return [
+        'La Coordinación verifica tu voucher y te habilita en Aula USS.',
+        'El acceso llega a tu correo institucional.',
+      ];
+    case 4:
+      return [
+        'Ya tienes acceso a Aula USS: revisa ahí tu curso y tu horario.',
+        'La fecha de inicio de clases llega a tu correo institucional.',
+      ];
+    default:
+      return [
+        'Ya estás en clases: paga las siguientes cuotas en las fechas programadas.',
+        'Ante cualquier duda, escríbenos por WhatsApp o correo.',
+      ];
+  }
+}
+
+const ESTILO_ESTADO: Record<string, { texto: string; estilo: string; Icon: LucideIcon }> = {
+  autorizada: { texto: 'Autorizada', estilo: 'bg-slate-50 text-slate-700 ring-slate-200 hover:bg-slate-100', Icon: Clock },
+  pagos_programados: { texto: 'Pagos programados', estilo: 'bg-amber-50 text-amber-700 ring-amber-200 hover:bg-amber-100', Icon: Clock },
+  pago_verificado: { texto: 'Cuota pagada', estilo: 'bg-sky-50 text-sky-700 ring-sky-200 hover:bg-sky-100', Icon: CheckCircle2 },
+  habilitada: { texto: 'Habilitada', estilo: 'bg-blue-50 text-uss-blue ring-blue-200 hover:bg-blue-100', Icon: Sparkles },
+  en_clases: { texto: 'En clases', estilo: 'bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100', Icon: CheckCircle2 },
+};
 
 function getEstadoBadgeInfo(sol: SolicitudEstadoEstudiante) {
   if (sol.estado === 'rechazada') {
@@ -108,32 +129,8 @@ function getEstadoBadgeInfo(sol: SolicitudEstadoEstudiante) {
       Icon: XCircle,
     };
   }
-  if (sol.estado === 'aprobada' || sol.paso === 4) {
-    return {
-      texto: 'Acreditado (Paso 4/4)',
-      estilo: 'bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100',
-      Icon: CheckCircle2,
-    };
-  }
-  if (sol.estado === 'asignada' || sol.paso === 3) {
-    return {
-      texto: 'Asignado (Paso 3/4)',
-      estilo: 'bg-blue-50 text-uss-blue ring-blue-200 hover:bg-blue-100',
-      Icon: Sparkles,
-    };
-  }
-  if (sol.estado === 'en_atencion' || sol.paso === 2) {
-    return {
-      texto: 'En atención (Paso 2/4)',
-      estilo: 'bg-amber-50 text-amber-700 ring-amber-200 hover:bg-amber-100',
-      Icon: Clock,
-    };
-  }
-  return {
-    texto: 'En trámite (Paso 1/4)',
-    estilo: 'bg-sky-50 text-sky-700 ring-sky-200 hover:bg-sky-100',
-    Icon: Clock,
-  };
+  const info = ESTILO_ESTADO[sol.estado] ?? ESTILO_ESTADO.autorizada;
+  return { ...info, texto: `${info.texto} (Paso ${getPasosCumplidos(sol)}/5)` };
 }
 
 function getNombrePlan(planId: string): string {
@@ -926,7 +923,7 @@ function ModalSeguimientoSolicitud({
             </div>
           ) : (
             <>
-              {/* Bloque Superior: Plan y Stepper Horizontal de 4 pasos */}
+              {/* Bloque Superior: Plan y Stepper de los 5 pasos */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs flex flex-col gap-3">
                 {/* Cabecera del plan */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
@@ -955,20 +952,18 @@ function ModalSeguimientoSolicitud({
                   })()}
                 </div>
 
-                {/* Stepper Horizontal de 4 pasos */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+                {/* Stepper de los 5 pasos: listos hasta el estado, el siguiente en curso */}
+                <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
                   {PASOS_TRAMITE.map((pasoItem) => {
-                    const pasoActual = getPasoActual(solicitudPrincipal);
-                    const completado =
-                      pasoItem.paso < pasoActual ||
-                      (pasoItem.paso === 4 && solicitudPrincipal.estado === 'aprobada');
-                    const activo =
-                      pasoItem.paso === pasoActual && solicitudPrincipal.estado !== 'aprobada';
+                    const cumplidos = getPasosCumplidos(solicitudPrincipal);
+                    const completado = pasoItem.paso <= cumplidos;
+                    const activo = pasoItem.paso === cumplidos + 1 && solicitudPrincipal.estado !== 'rechazada';
 
                     return (
-                      <div
+                      <li
                         key={pasoItem.paso}
-                        className={`rounded-xl p-2.5 sm:p-3 border transition-all flex flex-col justify-between ${
+                        aria-current={activo ? 'step' : undefined}
+                        className={`rounded-xl p-2.5 sm:p-3 border transition-all flex flex-col justify-between last:col-span-2 sm:last:col-span-1 ${
                           completado
                             ? 'bg-emerald-50/60 border-emerald-200/90 text-emerald-900 shadow-2xs'
                             : activo
@@ -1003,7 +998,7 @@ function ModalSeguimientoSolicitud({
 
                         <div className="mt-1.5 min-w-0">
                           <h6
-                            className={`text-xs font-bold leading-tight truncate ${
+                            className={`text-xs font-bold leading-tight line-clamp-2 ${
                               activo ? 'text-uss-blue' : completado ? 'text-emerald-900' : 'text-slate-700'
                             }`}
                           >
@@ -1013,10 +1008,10 @@ function ModalSeguimientoSolicitud({
                             {pasoItem.subtitulo}
                           </p>
                         </div>
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ol>
               </div>
 
               {/* Bloque Inferior: 2 Columnas (Izquierda: Qué sigue y Observación · Derecha: Canales de Atención CINF) */}
@@ -1042,11 +1037,11 @@ function ModalSeguimientoSolicitud({
                     <h6 className="text-[11px] font-bold text-slate-800 uppercase tracking-wider mb-1">
                       ¿Qué sigue en tu trámite?
                     </h6>
-                    <ol className="text-xs text-slate-600 space-y-1 list-decimal list-inside">
-                      <li>La Dirección del Programa envía la lista a Finanzas del Estudiante.</li>
-                      <li>Finanzas programa las tasas académicas según aranceles vigentes.</li>
-                      <li>El CINF te asigna en tu grupo y horario, notificándote a tu correo o WhatsApp.</li>
-                    </ol>
+                    <ul className="text-xs text-slate-600 space-y-1 list-disc list-inside">
+                      {getQueSigue(solicitudPrincipal).map((linea) => (
+                        <li key={linea}>{linea}</li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
 

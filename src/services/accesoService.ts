@@ -104,6 +104,8 @@ export interface CodigoEnviado {
   /** Correo enmascarado: «ca********es@uss.edu.pe» */
   correo: string;
   minutos: number;
+  /** Solo desarrollo: el backend omitió el código; el portal entra sin pedir los 6 dígitos. */
+  omitir?: boolean;
 }
 
 export const accesoService = {

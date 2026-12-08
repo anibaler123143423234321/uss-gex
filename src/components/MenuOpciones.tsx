@@ -1249,7 +1249,7 @@ function RegistroPlan({
             id: Date.now(),
             cod_univ: alumno.codUniv,
             plan: plan.id,
-            estado: 'solicitada',
+            estado: 'autorizada',
             paso: 1,
             comentario: 'Tu solicitud ha sido recibida con éxito y está en espera de revisión.',
             created_at: new Date().toISOString(),
