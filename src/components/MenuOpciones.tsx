@@ -850,10 +850,9 @@ function formatearDiaLargo(iso: string): string {
 
 /**
  * Calendario interactivo para agendar el día de entrevista en Validación de competencias.
- * Los días posteriores a fechaLimite (máximo el 15 de diciembre) quedan estrictamente bloqueados.
+ * Solo permite elegir miércoles y los días posteriores a fechaLimite (máximo 25 de diciembre) quedan bloqueados.
  */
 function CalendarioEntrevista({
-  turno,
   fechaLimite,
   valor,
   onChange,
@@ -865,7 +864,7 @@ function CalendarioEntrevista({
   onChange: (iso: string) => void;
   acento?: string;
 }) {
-  const isoLim = fechaLimite || '2026-12-15T23:59';
+  const isoLim = fechaLimite || '2026-12-25T23:59';
   const fechaMax = new Date(isoLim);
   const anioMax = isNaN(fechaMax.getFullYear()) ? 2026 : fechaMax.getFullYear();
   const mesMax = isNaN(fechaMax.getMonth()) ? 11 : fechaMax.getMonth();
@@ -961,22 +960,15 @@ function CalendarioEntrevista({
           const esHoy = fechaDia.getTime() === hoy.getTime();
           const esPasado = fechaDia < hoy;
           const esDespuesLimite = fechaDia > fechaMax;
-          const esDomingo = dow === 0;
+          const noEsMiercoles = dow !== 3;
 
-          const esTurnoIncompatible =
-            (turno === 'sabado' && dow !== 6) ||
-            ((turno === 'manana' || turno === 'tarde') && dow === 6);
-
-          const bloqueado = esPasado || esDespuesLimite || esDomingo || esTurnoIncompatible;
+          const bloqueado = esPasado || esDespuesLimite || noEsMiercoles;
           const seleccionado = valor === iso;
 
           let motivoBloqueo = '';
-          if (esDespuesLimite) motivoBloqueo = `Bloqueado: después del plazo máximo (${formatearFechaLimite(fechaLimite)})`;
-          else if (esDomingo) motivoBloqueo = 'Domingo no laborable';
+          if (esDespuesLimite) motivoBloqueo = `Bloqueado: después del plazo máximo (${formatearFechaLimite(isoLim)})`;
           else if (esPasado) motivoBloqueo = 'Fecha pasada';
-          else if (esTurnoIncompatible) {
-            motivoBloqueo = turno === 'sabado' ? 'El turno Sábado solo aplica en sábados' : 'Este turno solo aplica de lunes a viernes';
-          }
+          else if (noEsMiercoles) motivoBloqueo = 'Las entrevistas son únicamente los miércoles';
 
           return (
             <button
@@ -1023,12 +1015,12 @@ function CalendarioEntrevista({
         </div>
       ) : (
         <p className="mt-2 text-[11px] text-amber-800 bg-amber-50/70 rounded-lg p-2 border border-amber-200/50">
-          ⚠️ Selecciona un día disponible en el calendario para programar tu entrevista.
+          ⚠️ Selecciona un <strong>miércoles</strong> disponible en el calendario para programar tu entrevista.
         </p>
       )}
 
       <p className="mt-2 text-[10px] text-slate-500 leading-tight">
-        Plazo máximo de recepción: <strong>{formatearFechaLimite(fechaLimite)}</strong>. Los días posteriores se encuentran bloqueados por cronograma.
+        Las entrevistas se realizan únicamente los <strong>miércoles</strong>. Plazo máximo de inscripción: <strong>{formatearFechaLimite(isoLim)}</strong>.
       </p>
     </div>
   );
@@ -1650,9 +1642,23 @@ function RegistroPlan({
                       <p className="text-xs font-semibold text-slate-800 mb-1">
                         Turno para tu entrevista
                       </p>
-                      <OpcionesChip opciones={[...TURNOS_CINF]} valor={turno} onChange={setTurno} color={plan.acento} />
+                      <OpcionesChip
+                        opciones={
+                          accion === 'entrevista'
+                            ? [
+                                { clave: 'manana', etiqueta: 'Mañana', detalle: 'Miércoles · 8:00 a. m. – 1:00 p. m.' },
+                                { clave: 'tarde', etiqueta: 'Tarde', detalle: 'Miércoles · 2:00 p. m. – 6:00 p. m.' },
+                              ]
+                            : [...TURNOS_CINF]
+                        }
+                        valor={turno}
+                        onChange={setTurno}
+                        color={plan.acento}
+                      />
                       <p className="mt-1 text-[11px] text-slate-500">
-                        Elige el turno y luego selecciona tu día en el calendario.
+                        {accion === 'entrevista'
+                          ? 'Elige el turno (Mañana o Tarde) y selecciona un miércoles en el calendario.'
+                          : 'Elige el turno y luego selecciona tu día en el calendario.'}
                       </p>
                     </div>
                   )}

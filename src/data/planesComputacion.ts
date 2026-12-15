@@ -78,7 +78,7 @@ export interface PlanOpcion {
   precioNota: string;
   /** Vacío = sin insignia */
   insignia: string;
-  /** Fecha y hora límite en formato ISO local YYYY-MM-DDTHH:mm (ej. "2026-12-15T23:59") */
+  /** Fecha y hora límite en formato ISO local YYYY-MM-DDTHH:mm (ej. "2026-12-25T23:59") */
   fechaLimite?: string;
   etapas: EtapaPlan[];
   requisitos: string[];
@@ -265,8 +265,8 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     precio: 'S/ 550',
     precioNota: 'Pago total: 3 meses de S/ 100 + S/ 250 final',
     insignia: 'Certificado',
-    // Las solicitudes cierran el 15 de diciembre como en las demás opciones; el 4 de enero es el inicio
-    fechaLimite: '2026-12-15T23:59',
+    // Las solicitudes cierran el 25 de diciembre como en las demás opciones; el 4 de enero es el inicio
+    fechaLimite: '2026-12-25T23:59',
     etapas: [
       { duracion: '3 meses', periodo: 'Enero – Marzo', costo: 'S/ 100 por mes', detalle: 'Clases en vivo los viernes de 7:00 a 10:00 p. m.' },
       { duracion: '4 meses', periodo: 'Abril – Julio', costo: 'Gratis', detalle: 'Plataforma Cisco · un curso por mes' },
@@ -307,11 +307,11 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     precio: 'S/ 340',
     precioNota: 'Derecho de examen de certificación',
     insignia: 'Constancia',
-    fechaLimite: '2026-12-15T23:59',
+    fechaLimite: '2026-12-25T23:59',
     etapas: [],
     requisitos: [
       'Entrevista previa con el Centro de Informática',
-      'Presentar la solicitud formal hasta el 15 de diciembre',
+      'Presentar la solicitud formal hasta el 25 de diciembre',
       'Realizar el pago de las tasas administrativas vigentes',
       'No estar matriculado en el curso de acreditación',
     ],
@@ -335,7 +335,7 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     precio: 'S/ 120',
     precioNota: 'Trámite de resolución de convalidación',
     insignia: 'Constancia',
-    fechaLimite: '2026-12-15T23:59',
+    fechaLimite: '2026-12-25T23:59',
     etapas: [],
     requisitos: [
       'Título profesional o título técnico legalizado',
@@ -362,7 +362,7 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     precio: 'S/ 420',
     precioNota: 'Por cada curso de la ruta',
     insignia: 'Certificado',
-    fechaLimite: '2026-12-15T23:59',
+    fechaLimite: '2026-12-25T23:59',
     etapas: [],
     requisitos: [],
     incluye: COMPARATIVA_OFICIAL.protech,
@@ -552,7 +552,7 @@ export function mezclarPlanes(guardados: unknown): PlanOpcion[] {
       acento: sinVioleta(typeof guardado.acento === 'string' ? guardado.acento : oficial.acento),
       insignia,
       requisitos,
-      fechaLimite: typeof guardado.fechaLimite === 'string' && guardado.fechaLimite.trim() ? guardado.fechaLimite : oficial.fechaLimite || '2026-12-15T23:59',
+      fechaLimite: typeof guardado.fechaLimite === 'string' && guardado.fechaLimite.trim() ? guardado.fechaLimite : oficial.fechaLimite || '2026-12-25T23:59',
       incluye: normalizarIncluye(guardado.incluye, oficial.id),
       dirigidoA: textoO(guardado.dirigidoA, oficial.dirigidoA),
       requisitoPrincipal,
