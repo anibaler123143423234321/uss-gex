@@ -430,14 +430,14 @@ const MESES_ES = [
 ];
 
 export function formatearFechaLimite(fechaIso?: string): string {
-  if (!fechaIso || typeof fechaIso !== 'string') return 'hasta el 15 de diciembre';
+  if (!fechaIso || typeof fechaIso !== 'string') return 'hasta el 25 de diciembre';
   const limpia = fechaIso.trim();
-  if (!limpia) return 'hasta el 15 de diciembre';
+  if (!limpia) return 'hasta el 25 de diciembre';
 
   const [fechaPart, horaPart] = limpia.split('T');
   const partesFecha = fechaPart.split('-').map(Number);
   if (partesFecha.length < 3 || isNaN(partesFecha[1]) || isNaN(partesFecha[2])) {
-    return 'hasta el 15 de diciembre';
+    return 'hasta el 25 de diciembre';
   }
 
   const dia = partesFecha[2];
