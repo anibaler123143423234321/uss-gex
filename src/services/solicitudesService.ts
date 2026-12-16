@@ -61,6 +61,18 @@ export async function registrarSolicitud(s: NuevaSolicitud): Promise<void> {
 /** Los 5 pasos de la lámina GEX (migración v43): el estado es el último paso cumplido. */
 export type EstadoSolicitudGex = 'autorizada' | 'pagos_programados' | 'pago_verificado' | 'habilitada' | 'en_clases' | 'rechazada';
 
+export interface EventoHistorialSolicitud {
+  id: number;
+  tipo: 'cambio' | 'aviso';
+  paso: number;
+  estado: EstadoSolicitudGex;
+  comentario: string | null;
+  aviso_canal: 'correo' | 'whatsapp' | 'manual' | null;
+  aviso_correo: string | null;
+  aviso_enviado: boolean | null;
+  created_at: string;
+}
+
 export interface SolicitudEstadoEstudiante {
   id: number;
   cod_univ: string;
@@ -68,6 +80,11 @@ export interface SolicitudEstadoEstudiante {
   estado: EstadoSolicitudGex;
   paso: number;
   comentario: string | null;
+  aviso_estado?: 'pendiente' | 'enviado' | 'fallido' | null;
+  aviso_canal?: 'correo' | 'whatsapp' | 'manual' | null;
+  aviso_correo?: string | null;
+  aviso_en?: string | null;
+  historial?: EventoHistorialSolicitud[];
   created_at: string;
   actualizado_en: string;
 }

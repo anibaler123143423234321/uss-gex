@@ -1018,6 +1018,21 @@ function ModalSeguimientoSolicitud({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 {/* Columna 1: Observaciones y Qué sigue */}
                 <div className="flex flex-col gap-2.5">
+                  {solicitudPrincipal.aviso_estado === 'enviado' && solicitudPrincipal.aviso_canal === 'correo' && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 sm:p-3 flex items-start gap-2.5">
+                      <Mail className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <div className="text-xs min-w-0">
+                        <strong className="text-emerald-900 block font-bold">
+                          Recibiste un correo sobre tu estado
+                        </strong>
+                        <span className="text-emerald-800 mt-0.5 block">
+                          Enviado a <strong>{solicitudPrincipal.aviso_correo || 'tu correo'}</strong>
+                          {solicitudPrincipal.aviso_en ? ` · ${formatFecha(solicitudPrincipal.aviso_en)}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   {solicitudPrincipal.comentario ? (
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 sm:p-3 flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1077,6 +1092,47 @@ function ModalSeguimientoSolicitud({
                   </a>
                 </div>
               </div>
+
+              {/* Historial de actualizaciones y correos recibidos */}
+              {solicitudPrincipal.historial && solicitudPrincipal.historial.length > 0 && (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <h6 className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Historial de tu trámite ({solicitudPrincipal.historial.length})
+                  </h6>
+                  <ul className="space-y-2 max-h-36 overflow-y-auto pr-1">
+                    {solicitudPrincipal.historial.map((h) => {
+                      const pasoInfo = PASOS_TRAMITE.find((p) => p.clave === h.estado);
+                      const etiquetaEstado =
+                        h.estado === 'rechazada' ? 'Observada' : pasoInfo ? `${pasoInfo.paso} · ${pasoInfo.titulo}` : h.estado;
+                      return (
+                        <li key={h.id} className="flex items-start gap-2.5 text-xs bg-white rounded-xl px-3 py-2 border border-slate-200/80">
+                          <span className="text-[10px] font-mono text-slate-400 shrink-0 pt-0.5">
+                            {formatFecha(h.created_at)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            {h.tipo === 'aviso' ? (
+                              <p className={`font-semibold ${h.aviso_enviado ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                {h.aviso_enviado
+                                  ? h.aviso_canal === 'correo'
+                                    ? `Correo enviado a ${h.aviso_correo || 'tu correo'}`
+                                    : h.aviso_canal === 'whatsapp'
+                                    ? 'Aviso enviado por WhatsApp'
+                                    : 'Aviso registrado por CINF'
+                                  : 'No se pudo enviar el correo'}
+                              </p>
+                            ) : (
+                              <p className="font-semibold text-slate-800">{etiquetaEstado}</p>
+                            )}
+                            {h.comentario && (
+                              <p className="text-slate-600 mt-0.5 break-words">{h.comentario}</p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
             </>
           )}
         </div>
