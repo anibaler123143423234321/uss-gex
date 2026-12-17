@@ -14,7 +14,9 @@ export function baseApi(): string {
   if (fija) return fija.replace(/\/+$/, '');
   // Desplegado aparte: la API vive en el dominio del ecosistema (CORS lo permite)
   if (window.location.hostname === 'uss-gex.vercel.app') return 'https://informatica-uss.vercel.app';
-  // informatica-uss.vercel.app/gex en producción, o el proxy /api de Vite en desarrollo
+  // En desarrollo local, apuntar directo al backend en :4000 (evita fallos del proxy de Vite)
+  if (import.meta.env.DEV) return 'http://localhost:4000';
+  // informatica-uss.vercel.app/gex en producción
   return '';
 }
 
@@ -109,6 +111,16 @@ export interface CodigoEnviado {
 export const accesoService = {
   /** Cuántos estudiantes tiene GEX: la cifra de la portada, sin datos de nadie. */
   resumen: () => pedir<{ total: number }>('/resumen'),
+
+  /** Acceso directo temporal sin envío ni validación de código por correo. */
+  async ingresar(identificador: string): Promise<EstudianteGEX> {
+    const data = await pedir<{ token: string; expiraEn: string; estudiante: EstudianteGEX }>('/ingresar', {
+      body: { identificador: identificador.trim() },
+    });
+    sesionEnMemoria = { token: data.token, expiraEn: data.expiraEn };
+    guardarSesion(sesionEnMemoria);
+    return data.estudiante;
+  },
 
   solicitarCodigo: (identificador: string) =>
     pedir<CodigoEnviado>('/solicitar-codigo', { body: { identificador: identificador.trim() } }),

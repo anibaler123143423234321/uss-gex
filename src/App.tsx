@@ -327,6 +327,7 @@ export default function App() {
               config={config}
               plan={planElegido}
               onPlan={setPlanElegido}
+              onVerFicha={selected ? cerrarOpciones : undefined}
             />
           </main>
           </div>

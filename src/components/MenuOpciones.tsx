@@ -1,11 +1,13 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Minus,
   CheckCircle2,
+  Clock,
   Loader2,
+  MailCheck,
   Monitor,
   AlertCircle,
   Paperclip,
@@ -43,7 +45,16 @@ import {
   formatearInicio,
   type ProgramaFijo,
 } from '../data/planesComputacion';
-import { registrarSolicitud, revisarAdjunto, subirAdjunto, type AdjuntoSolicitud } from '../services/solicitudesService';
+import {
+  consultarSolicitudesEstudiante,
+  registrarSolicitud,
+  revisarAdjunto,
+  subirAdjunto,
+  type AdjuntoSolicitud,
+  type EstadoSolicitudGex,
+  type SolicitudEstadoEstudiante,
+} from '../services/solicitudesService';
+import { ErrorAcceso } from '../services/accesoService';
 import AccesoGex from './AccesoGex';
 import type { GexPortalConfig } from '../services/gexConfigService';
 import {
@@ -68,13 +79,126 @@ interface Props {
   config?: GexPortalConfig;
   plan: PlanOpcionId | null;
   onPlan: (plan: PlanOpcionId | null) => void;
+  /** Permite volver directamente a la ficha del estudiante para ver el seguimiento completo */
+  onVerFicha?: () => void;
+}
+
+const ESTADO_SOLICITUD_META: Record<
+  EstadoSolicitudGex,
+  { etiqueta: string; pasoDefecto: number; badge: string }
+> = {
+  autorizada: {
+    etiqueta: 'Registrada · En revisión',
+    pasoDefecto: 1,
+    badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  },
+  pagos_programados: {
+    etiqueta: 'Pagos programados',
+    pasoDefecto: 2,
+    badge: 'bg-amber-50 text-amber-800 ring-amber-200',
+  },
+  pago_verificado: {
+    etiqueta: 'Cuota pagada',
+    pasoDefecto: 3,
+    badge: 'bg-sky-50 text-sky-800 ring-sky-200',
+  },
+  habilitada: {
+    etiqueta: 'Habilitada en Aula USS',
+    pasoDefecto: 4,
+    badge: 'bg-blue-50 text-uss-blue ring-blue-200',
+  },
+  en_clases: {
+    etiqueta: 'En clases',
+    pasoDefecto: 5,
+    badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  },
+  rechazada: {
+    etiqueta: 'Observada',
+    pasoDefecto: 1,
+    badge: 'bg-rose-50 text-rose-700 ring-rose-200',
+  },
+};
+
+const esSolicitudActiva = (s?: SolicitudEstadoEstudiante | null): s is SolicitudEstadoEstudiante =>
+  Boolean(s && s.estado !== 'rechazada' && s.resultado !== 'no_aprobado');
+
+const pasoDeSolicitud = (s: SolicitudEstadoEstudiante): number => {
+  const n = Number(s.paso);
+  if (Number.isInteger(n) && n >= 1 && n <= 5) return n;
+  return ESTADO_SOLICITUD_META[s.estado]?.pasoDefecto ?? 1;
+};
+
+function formatearFechaRegistro(iso?: string): string {
+  if (!iso) return '';
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return '';
+  return fecha.toLocaleDateString('es-PE', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function nombreCortoPlan(planes: PlanOpcion[], id: PlanOpcionId): string {
+  const encontrado = planes.find((p) => p.id === id);
+  return encontrado ? encontrado.nombre.replace(/\n+/g, ' ') : id.toUpperCase();
 }
 
 /** Pantalla "Menú de opciones": los planes para acreditar Computación y el registro del elegido */
-export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación en Computación', planes, estudiante, onEntrar, config, plan, onPlan }: Props) {
+export default function MenuOpciones({
+  titulo,
+  subtitulo,
+  badge = 'Acreditación en Computación',
+  planes,
+  estudiante,
+  onEntrar,
+  config,
+  plan,
+  onPlan,
+  onVerFicha,
+}: Props) {
   const elegido = planes.find((p) => p.id === plan) ?? null;
   const [modalPagoAbierto, setModalPagoAbierto] = useState(false);
   const [tabPagoInicial, setTabPagoInicial] = useState<TabGuiaPago>('bancos');
+  const [solicitudes, setSolicitudes] = useState<SolicitudEstadoEstudiante[]>([]);
+  const [cargandoSolicitudes, setCargandoSolicitudes] = useState(Boolean(estudiante));
+
+  const recargarSolicitudes = useCallback(async () => {
+    if (!estudiante?.codUniv) {
+      setSolicitudes([]);
+      setCargandoSolicitudes(false);
+      return;
+    }
+    setCargandoSolicitudes(true);
+    try {
+      const lista = await consultarSolicitudesEstudiante(estudiante.codUniv);
+      setSolicitudes(lista);
+    } catch (err) {
+      console.warn('[MenuOpciones] No se pudieron cargar las solicitudes del estudiante:', err);
+    } finally {
+      setCargandoSolicitudes(false);
+    }
+  }, [estudiante?.codUniv]);
+
+  useEffect(() => {
+    recargarSolicitudes();
+    const onActualizada = () => {
+      recargarSolicitudes();
+    };
+    window.addEventListener('gex_solicitud_actualizada', onActualizada);
+    return () => window.removeEventListener('gex_solicitud_actualizada', onActualizada);
+  }, [recargarSolicitudes]);
+
+  // Solicitud más reciente por cada opción (el backend las ordena de la más reciente a la más antigua)
+  const solicitudPorPlan = new Map<PlanOpcionId, SolicitudEstadoEstudiante>();
+  for (const s of solicitudes) {
+    if (!solicitudPorPlan.has(s.plan)) solicitudPorPlan.set(s.plan, s);
+  }
+  const solicitudesActivas = Array.from(solicitudPorPlan.values()).filter(esSolicitudActiva);
+  const solicitudesNoAprobadas = Array.from(solicitudPorPlan.values()).filter((s) => s.resultado === 'no_aprobado');
+  const solicitudAprobadaGlobal = solicitudesActivas.find((s) => s.resultado === 'aprobado') ?? null;
 
   const [planPago, setPlanPago] = useState<PlanOpcion | undefined>();
   const abrirGuiaPago = (tab: TabGuiaPago = 'bancos', plan?: PlanOpcion) => {
@@ -91,14 +215,24 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
   }, [plan]);
 
   if (elegido) {
+    const solicitudDelPlan = solicitudPorPlan.get(elegido.id) ?? null;
+    const otrasActivas = solicitudesActivas.filter((s) => s.plan !== elegido.id);
     return (
       <RegistroPlan
         key={elegido.id}
         plan={elegido}
+        planes={planes}
         estudiante={estudiante}
         onEntrar={onEntrar}
         config={config}
         onVolver={() => onPlan(null)}
+        onElegirOtroPlan={onPlan}
+        onVerFicha={onVerFicha}
+        solicitudExistente={solicitudDelPlan}
+        solicitudAprobadaGlobal={solicitudAprobadaGlobal}
+        otrasSolicitudesActivas={otrasActivas}
+        cargandoSolicitudes={cargandoSolicitudes}
+        onSolicitudRegistrada={recargarSolicitudes}
       />
     );
   }
@@ -137,6 +271,120 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
         </span>
       </div>
 
+      {/* Aviso superior cuando el estudiante ya tiene una solicitud registrada o fue habilitado tras No aprobar */}
+      {estudiante && !cargandoSolicitudes && solicitudesActivas.length > 0 && (
+        <section
+          aria-label="Estado de tu registro"
+          className="rounded-2xl bg-white ring-1 ring-emerald-200 shadow-xs px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 flex items-center justify-center shrink-0 mt-0.5">
+              {solicitudesActivas.length === 1 && solicitudesActivas[0].resultado === 'aprobado' ? (
+                <BadgeCheck className="w-5 h-5" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-sm font-extrabold text-slate-900 leading-snug">
+                  {solicitudesActivas.length === 1
+                    ? solicitudesActivas[0].resultado === 'aprobado'
+                      ? `¡Aprobaste ${nombreCortoPlan(planes, solicitudesActivas[0].plan)}!`
+                      : `Ya estás registrado en ${nombreCortoPlan(planes, solicitudesActivas[0].plan)}`
+                    : `Ya tienes ${solicitudesActivas.length} solicitudes registradas`}
+                </h3>
+                {solicitudesActivas.length === 1 && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${
+                      solicitudesActivas[0].resultado === 'aprobado'
+                        ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                        : ESTADO_SOLICITUD_META[solicitudesActivas[0].estado]?.badge ?? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                    }`}
+                  >
+                    {solicitudesActivas[0].resultado === 'aprobado'
+                      ? 'Aprobado'
+                      : `${ESTADO_SOLICITUD_META[solicitudesActivas[0].estado]?.etiqueta ?? 'Registrada'} · Paso ${pasoDeSolicitud(solicitudesActivas[0])}/5`}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs sm:text-sm text-slate-600 leading-snug">
+                {solicitudesActivas.length === 1 ? (
+                  solicitudesActivas[0].resultado === 'aprobado' ? (
+                    <>
+                      {solicitudesActivas[0].resultado_nota ? `${solicitudesActivas[0].resultado_nota} ` : ''}
+                      Tu acreditación en esta opción ya fue aprobada; no necesitas volver a registrarte.
+                    </>
+                  ) : (
+                    <>
+                      {formatearFechaRegistro(solicitudesActivas[0].created_at) && (
+                        <span>Registrada el {formatearFechaRegistro(solicitudesActivas[0].created_at)}. </span>
+                      )}
+                      No necesitas volver a inscribirte en esa opción; puedes consultar el avance aquí o desde tu ficha.
+                    </>
+                  )
+                ) : (
+                  <>
+                    Opciones activas:{' '}
+                    <strong className="font-semibold text-slate-800">
+                      {solicitudesActivas.map((s) => nombreCortoPlan(planes, s.plan)).join(' y ')}
+                    </strong>
+                    . No es necesario duplicar tu registro.
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 sm:pl-2">
+            {solicitudesActivas.length === 1 && (
+              <button
+                type="button"
+                onClick={() => onPlan(solicitudesActivas[0].plan)}
+                className="gex-btn h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                Ver mi solicitud
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onVerFicha && (
+              <button
+                type="button"
+                onClick={onVerFicha}
+                className="gex-btn h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 ring-1 ring-slate-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                Ver en mi ficha
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {estudiante && !cargandoSolicitudes && solicitudesActivas.length === 0 && solicitudesNoAprobadas.length > 0 && (
+        <section
+          aria-label="Habilitado para nueva solicitud"
+          className="rounded-2xl bg-white ring-1 ring-amber-200 shadow-xs px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200/80 flex items-center justify-center shrink-0 mt-0.5">
+              <AlertCircle className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-extrabold text-slate-900 leading-snug">
+                Ya puedes registrar una nueva solicitud
+              </h3>
+              <p className="mt-0.5 text-xs sm:text-sm text-slate-600 leading-snug">
+                Tu solicitud anterior en{' '}
+                <strong className="font-semibold text-slate-800">
+                  {solicitudesNoAprobadas.map((s) => nombreCortoPlan(planes, s.plan)).join(' y ')}
+                </strong>{' '}
+                figura como <strong className="font-semibold text-rose-700">No aprobado</strong>. Elige nuevamente esa u otra opción para volver a postular.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* xl: las 4 tarjetas comparten filas (subgrid) como la matriz de la pizarra: encabezado, precio,
           dirigido/requisito/acreditación, título "Incluye", una fila por elemento, documentos y botón */}
       <div>
@@ -150,6 +398,9 @@ export default function MenuOpciones({ titulo, subtitulo, badge = 'Acreditación
               plan={p}
               numero={i + 1}
               filas={filasIncluye}
+              solicitud={solicitudPorPlan.get(p.id)}
+              yaAcreditoOtra={Boolean(solicitudAprobadaGlobal && solicitudAprobadaGlobal.plan !== p.id)}
+              cargandoEstado={Boolean(estudiante) && cargandoSolicitudes}
               onElegir={() => onPlan(p.id)}
               onVerDetallesPago={() => abrirGuiaPago('programa', p)}
             />
@@ -461,7 +712,7 @@ function pagoDelPlan(plan: PlanOpcion): PagoDelPlan {
     monto: precioLegible(plan.precio),
     pasos: plan.proceso,
     titulo: esExamen ? `Cómo pagar el examen${cola}` : `Cómo pagar la convalidación${cola}`,
-    subtitulo: `${esExamen ? 'El derecho de examen se programa si apruebas la entrevista.' : 'El pago se programa cuando el Centro revisa tus documentos.'}${pagaDocumento ? ` La ${tramiteDelPlan(plan)} es un trámite aparte.` : ''} ${pasoDelPago}`,
+    subtitulo: `${esExamen ? 'El derecho de examen se programa si apruebas la entrevista.' : 'Para realizar el pago, primero se procederá con la revisión de la documentación presentada. De encontrarse todo conforme, se le notificará mediante correo electrónico para que pueda efectuar el pago correspondiente y, posteriormente, proceder con la convalidación.'}${pagaDocumento ? ` La ${tramiteDelPlan(plan)} es un trámite aparte.` : ''} ${pasoDelPago}`,
     etiqueta: esExamen ? 'Derecho de examen' : 'Derecho de convalidación',
     corta: esExamen ? 'Examen' : 'Convalidación',
   };
@@ -599,33 +850,69 @@ function TarjetaPlan({
   plan,
   numero,
   filas,
+  solicitud,
+  yaAcreditoOtra = false,
+  cargandoEstado = false,
   onElegir,
   onVerDetallesPago,
 }: {
   plan: PlanOpcion;
   numero: number;
   filas: number;
+  solicitud?: SolicitudEstadoEstudiante;
+  yaAcreditoOtra?: boolean;
+  cargandoEstado?: boolean;
   onElegir: () => void;
   onVerDetallesPago?: () => void;
 }) {
   const Icon = iconoPlan(plan.icono);
+  const yaRegistrado = esSolicitudActiva(solicitud);
+  const aprobada = solicitud?.resultado === 'aprobado';
+  const noAprobada = solicitud?.resultado === 'no_aprobado';
+  const observada = solicitud?.estado === 'rechazada';
   const destacado = plan.id === 'gex';
   const items = normalizarIncluye(plan.incluye, plan.id);
   // Filas vacías al final para que la tarjeta ocupe lo mismo que la que más trae
   const relleno = Math.max(0, filas - items.length);
+  const estadoMeta = solicitud ? ESTADO_SOLICITUD_META[solicitud.estado] : null;
 
   return (
     <article
-      className={`relative flex flex-col rounded-2xl bg-white p-5 xl:[grid-row:span_var(--filas-tarjeta)] xl:grid xl:grid-rows-subgrid xl:gap-y-0 ${destacado ? 'ring-2 shadow-lg shadow-slate-900/5' : 'ring-1 ring-slate-200'
-        }`}
-      style={destacado ? ({ '--tw-ring-color': plan.acento } as CSSProperties) : undefined}
+      className={`relative flex flex-col rounded-2xl bg-white p-5 xl:[grid-row:span_var(--filas-tarjeta)] xl:grid xl:grid-rows-subgrid xl:gap-y-0 ${
+        yaRegistrado
+          ? 'ring-2 ring-emerald-500/85 shadow-lg shadow-emerald-950/5'
+          : destacado
+            ? 'ring-2 shadow-lg shadow-slate-900/5'
+            : 'ring-1 ring-slate-200'
+      }`}
+      style={!yaRegistrado && destacado ? ({ '--tw-ring-color': plan.acento } as CSSProperties) : undefined}
     >
-      {plan.insignia && (
-        <span
-          className="absolute -top-2.5 right-4 z-10 rounded-full bg-white px-3 py-0.5 text-[11px] font-bold tracking-wide text-slate-700 ring-1 ring-slate-300"
-        >
-          {plan.insignia}
+      {aprobada ? (
+        <span className="absolute -top-2.5 right-4 z-10 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs">
+          <BadgeCheck className="w-3.5 h-3.5" />
+          Aprobado
         </span>
+      ) : yaRegistrado ? (
+        <span className="absolute -top-2.5 right-4 z-10 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs">
+          <CheckCircle2 className="w-3 h-3" />
+          Ya registrado
+        </span>
+      ) : noAprobada ? (
+        <span className="absolute -top-2.5 right-4 z-10 inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs">
+          <AlertCircle className="w-3 h-3" />
+          No aprobó
+        </span>
+      ) : observada ? (
+        <span className="absolute -top-2.5 right-4 z-10 inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs">
+          <AlertCircle className="w-3 h-3" />
+          Solicitud observada
+        </span>
+      ) : (
+        plan.insignia && (
+          <span className="absolute -top-2.5 right-4 z-10 rounded-full bg-white px-3 py-0.5 text-[11px] font-bold tracking-wide text-slate-700 ring-1 ring-slate-300">
+            {plan.insignia}
+          </span>
+        )
       )}
 
       {/* 1. Encabezado */}
@@ -693,25 +980,70 @@ function TarjetaPlan({
         <DocumentosEmitidos plan={plan} onVerDetallesPago={onVerDetallesPago} />
       </div>
 
-      {/* 6. Botón: el texto lo pone el panel; lo que abre depende de la opción */}
+      {/* 6. Botón: si ya está registrado abre su estado y evita formularios duplicados */}
       {(() => {
         const vencido = estaPlazoVencido(plan.fechaLimite);
+        if (yaRegistrado && solicitud) {
+          return (
+            <div className="mt-5 flex flex-col justify-end gap-1.5 self-end w-full">
+              <p className="text-[11px] font-semibold text-emerald-700 text-center">
+                {aprobada
+                  ? 'Evaluación aprobada'
+                  : `${estadoMeta?.etiqueta ?? 'Registrada'} · Paso ${pasoDeSolicitud(solicitud)}/5`}
+              </p>
+              <button
+                type="button"
+                onClick={onElegir}
+                className="gex-btn h-11 w-full rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300 text-sm font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              >
+                {aprobada ? (
+                  <BadgeCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                )}
+                {aprobada ? 'Ver constancia de estado' : 'Ver mi solicitud'}
+              </button>
+            </div>
+          );
+        }
+
+        if (cargandoEstado) {
+          return (
+            <button
+              type="button"
+              disabled
+              className="mt-5 self-end h-11 w-full rounded-xl bg-slate-50 text-slate-500 ring-1 ring-slate-200 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-wait"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Verificando registro…
+            </button>
+          );
+        }
+
         return (
           <button
             type="button"
-            disabled={vencido}
+            disabled={vencido || yaAcreditoOtra}
             onClick={onElegir}
-            className={`mt-5 h-11 w-full rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition ${
-              vencido
+            className={`mt-5 self-end h-11 w-full rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition ${
+              vencido || yaAcreditoOtra
                 ? 'bg-slate-100 text-slate-500 cursor-not-allowed ring-1 ring-slate-200'
                 : destacado
                   ? 'text-white hover:brightness-110 cursor-pointer'
                   : 'bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50 hover:ring-slate-400 cursor-pointer'
             } focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uss-blue`}
-            style={destacado && !vencido ? { backgroundColor: plan.acento } : undefined}
+            style={destacado && !vencido && !yaAcreditoOtra ? { backgroundColor: plan.acento } : undefined}
           >
-            {vencido ? 'Plazo finalizado' : (plan.textoBoton || 'Inscripción')}
-            {!vencido && <ArrowRight className="w-4 h-4" />}
+            {vencido
+              ? 'Plazo finalizado'
+              : yaAcreditoOtra
+                ? 'Ya acreditaste'
+                : noAprobada
+                  ? 'Registrar nueva solicitud'
+                  : observada
+                    ? 'Volver a registrar'
+                    : (plan.textoBoton || 'Inscripción')}
+            {!vencido && !yaAcreditoOtra && <ArrowRight className="w-4 h-4" />}
           </button>
         );
       })()}
@@ -1026,30 +1358,37 @@ function CalendarioEntrevista({
   );
 }
 
-// Recuerda en la pestaña que la solicitud ya se envió, para no reenviarla tras un F5
+// Respaldo local en la pestaña para modo sin conexión
 const claveEnviada = (cod: string, plan: PlanOpcionId) => `gex.solicitud.${cod}.${plan}`;
-
-function yaEnviada(cod: string | undefined, plan: PlanOpcionId): boolean {
-  if (!cod) return false;
-  try {
-    return sessionStorage.getItem(claveEnviada(cod, plan)) !== null;
-  } catch {
-    return false;
-  }
-}
 
 function RegistroPlan({
   plan,
+  planes,
   estudiante,
   onEntrar,
   config,
   onVolver,
+  onElegirOtroPlan,
+  onVerFicha,
+  solicitudExistente,
+  solicitudAprobadaGlobal,
+  otrasSolicitudesActivas,
+  cargandoSolicitudes,
+  onSolicitudRegistrada,
 }: {
   plan: PlanOpcion;
+  planes: PlanOpcion[];
   estudiante: EstudianteGEX | null;
   onEntrar: (estudiante: EstudianteGEX) => void;
   config?: GexPortalConfig;
   onVolver: () => void;
+  onElegirOtroPlan: (plan: PlanOpcionId) => void;
+  onVerFicha?: () => void;
+  solicitudExistente: SolicitudEstadoEstudiante | null;
+  solicitudAprobadaGlobal: SolicitudEstadoEstudiante | null;
+  otrasSolicitudesActivas: SolicitudEstadoEstudiante[];
+  cargandoSolicitudes: boolean;
+  onSolicitudRegistrada: () => Promise<void> | void;
 }) {
   const [pasoTab, setPasoTab] = useState<1 | 2>(1);
   const [celular, setCelular] = useState('');
@@ -1060,11 +1399,17 @@ function RegistroPlan({
   const [fechaEntrevista, setFechaEntrevista] = useState('');
   const [autoriza, setAutoriza] = useState(false);
   const [enviando, setEnviando] = useState<'' | 'subiendo' | 'registrando'>('');
-  const [enviada, setEnviada] = useState(() => yaEnviada(estudiante?.codUniv, plan.id));
+  const [recienEnviada, setRecienEnviada] = useState(false);
   const [error, setError] = useState('');
   const [modalPago, setModalPago] = useState(false);
   const [tabPago, setTabPago] = useState<TabGuiaPago>('bancos');
   const [conPlanPago, setConPlanPago] = useState(false);
+
+  const solicitudActiva = esSolicitudActiva(solicitudExistente) ? solicitudExistente : null;
+  const solicitudAprobada = solicitudActiva?.resultado === 'aprobado' ? solicitudActiva : solicitudAprobadaGlobal;
+  const solicitudNoAprobada = solicitudExistente?.resultado === 'no_aprobado' ? solicitudExistente : null;
+  const solicitudObservada = solicitudExistente?.estado === 'rechazada' ? solicitudExistente : null;
+  const yaRegistrada = Boolean(solicitudActiva) || Boolean(solicitudAprobadaGlobal) || recienEnviada;
 
   const abrirGuiaPago = (tab: TabGuiaPago = 'bancos', conPlan = false) => {
     setTabPago(tab);
@@ -1108,7 +1453,7 @@ function RegistroPlan({
       : 'Adjuntar documentos';
 
   const validarPaso1 = (): string => {
-    if (!alumno) return 'Primero verifica tu correo con el código que te enviamos.';
+    if (!alumno) return 'Primero ingresa con tu código o correo institucional.';
     if (!/^9\d{8}$/.test(celular.trim())) return 'El celular debe tener 9 dígitos y empezar con 9.';
     return '';
   };
@@ -1252,9 +1597,16 @@ function RegistroPlan({
       } catch {
         // Sin sessionStorage solo se pierde el aviso tras un F5
       }
-      setEnviada(true);
+      setRecienEnviada(true);
+      await onSolicitudRegistrada();
     } catch (e) {
-      setError(`${(e as Error).message} Si persiste, escríbenos al WhatsApp ${CONTACTO_CINF.whatsapp}.`);
+      if (e instanceof ErrorAcceso && e.status === 409) {
+        // El servidor detectó que ya existe una solicitud activa: sincronizamos la vista para evitar duplicados
+        await onSolicitudRegistrada();
+        setError('');
+      } else {
+        setError(`${(e as Error).message} Si persiste, escríbenos al WhatsApp ${CONTACTO_CINF.whatsapp}.`);
+      }
     } finally {
       setEnviando('');
     }
@@ -1271,38 +1623,126 @@ function RegistroPlan({
           <ResumenPlan plan={plan} onVerDetallesPago={() => abrirGuiaPago('programa', true)} />
         </div>
 
-        {enviada ? (
-          <section className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-slate-200 p-5 sm:p-7 flex flex-col justify-between h-full">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xl font-extrabold text-slate-900 leading-tight">
-                  {TITULO_EXITO[accion]}
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  <strong className="font-semibold text-slate-900">{plan.nombre.replace(/\n+/g, ' ')}</strong>
-                  {alumno && ` · ${alumno.nombres} (${alumno.codUniv})`}
-                </p>
-              </div>
+        {Boolean(alumno) && cargandoSolicitudes && !yaRegistrada ? (
+          <section className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-slate-200 p-8 sm:p-10 flex flex-col items-center justify-center text-center gap-3 min-h-[320px]">
+            <Loader2 className="w-7 h-7 animate-spin text-uss-blue" />
+            <div>
+              <p className="text-sm font-bold text-slate-900">Verificando tu estado de registro…</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Consultamos si ya tienes una solicitud en curso para evitar registros duplicados.
+              </p>
             </div>
+          </section>
+        ) : yaRegistrada ? (
+          <section className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-emerald-200 shadow-xs p-5 sm:p-7 flex flex-col justify-between h-full">
+            <div>
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-xl font-extrabold text-slate-900 leading-tight">
+                      {recienEnviada
+                        ? TITULO_EXITO[accion]
+                        : solicitudAprobada
+                          ? '¡Aprobaste esta opción!'
+                          : 'Ya tienes una solicitud registrada'}
+                    </h2>
+                    {solicitudActiva && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${
+                          solicitudAprobada
+                            ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                            : ESTADO_SOLICITUD_META[solicitudActiva.estado]?.badge ?? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                        }`}
+                      >
+                        {solicitudAprobada ? <BadgeCheck className="w-3.5 h-3.5" /> : <Clock className="w-3 h-3" />}
+                        {solicitudAprobada
+                          ? 'Aprobado'
+                          : ESTADO_SOLICITUD_META[solicitudActiva.estado]?.etiqueta ?? 'Registrada'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">
+                    <strong className="font-semibold text-slate-900">{plan.nombre.replace(/\n+/g, ' ')}</strong>
+                    {alumno && ` · ${alumno.nombres} (${alumno.codUniv})`}
+                  </p>
+                </div>
+              </div>
 
-            <div className="mt-6">
-              <h3 className="text-base font-bold text-slate-900">Qué sigue</h3>
-              <ol className="mt-3 space-y-3">
-                {plan.proceso.map((p, i) => (
-                  <li key={p} className="flex items-start gap-3 text-sm text-slate-700 leading-snug">
-                    <span
-                      className="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: plan.acento }}
-                    >
-                      {i + 1}
+              {/* Resumen del estado en vivo + protección contra duplicados */}
+              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-800">
+                    Avance del trámite · Paso {solicitudActiva ? pasoDeSolicitud(solicitudActiva) : 1} de 5
+                  </span>
+                  {solicitudActiva?.created_at && (
+                    <span className="text-slate-500">
+                      Registrada el {formatearFechaRegistro(solicitudActiva.created_at)}
                     </span>
-                    <span className="pt-0.5">{p}</span>
-                  </li>
-                ))}
-              </ol>
+                  )}
+                </div>
+
+                {/* Barra discreta de 5 pasos */}
+                <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => {
+                    const activo = n <= (solicitudActiva ? pasoDeSolicitud(solicitudActiva) : 1);
+                    return (
+                      <span
+                        key={n}
+                        className={`h-1.5 rounded-full transition-colors ${activo ? 'bg-emerald-500' : 'bg-slate-200'}`}
+                      />
+                    );
+                  })}
+                </div>
+
+                {solicitudActiva?.comentario && (
+                  <p className="text-sm text-slate-700 leading-relaxed">{solicitudActiva.comentario}</p>
+                )}
+
+                {solicitudActiva?.aviso_estado === 'enviado' && (
+                  <p className="flex items-start gap-2 text-xs font-medium text-emerald-800 bg-emerald-50/80 rounded-lg px-3 py-2 ring-1 ring-emerald-200/70">
+                    <MailCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>
+                      Notificación enviada por correo
+                      {solicitudActiva.aviso_correo ? ` a ${solicitudActiva.aviso_correo}` : ''}
+                      {solicitudActiva.aviso_en ? ` el ${formatearFechaRegistro(solicitudActiva.aviso_en)}` : ''}.
+                    </span>
+                  </p>
+                )}
+
+                {solicitudAprobada?.resultado_nota && (
+                  <p className="text-sm text-emerald-900 bg-emerald-50/70 rounded-lg px-3 py-2 ring-1 ring-emerald-200/70 leading-relaxed">
+                    {solicitudAprobada.resultado_nota}
+                  </p>
+                )}
+
+                {!recienEnviada && (
+                  <p className="text-xs text-slate-500 leading-snug">
+                    {solicitudAprobada
+                      ? 'Esta opción figura como aprobada en tu historial GEX. No necesitas volver a registrarte.'
+                      : 'Tu solicitud ya está registrada en el sistema. Para evitar duplicados, el formulario de esta opción queda bloqueado mientras tu trámite esté activo.'}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-6">
+                <h3 className="text-base font-bold text-slate-900">Qué sigue</h3>
+                <ol className="mt-3 space-y-3">
+                  {plan.proceso.map((p, i) => (
+                    <li key={p} className="flex items-start gap-3 text-sm text-slate-700 leading-snug">
+                      <span
+                        className="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: plan.acento }}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="pt-0.5">{p}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
 
             <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
@@ -1318,24 +1758,13 @@ function RegistroPlan({
                 </a>{' '}
                 · {CONTACTO_CINF.correo}
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (alumno) {
-                      try {
-                        sessionStorage.removeItem(claveEnviada(alumno.codUniv, plan.id));
-                        sessionStorage.removeItem(`gex.solicitud_detalle.${alumno.codUniv}`);
-                        window.dispatchEvent(new CustomEvent('gex_solicitud_actualizada'));
-                      } catch {
-                        // ignore
-                      }
-                    }
-                    setEnviada(false);
-                  }}
-                  className="h-10 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-bold text-slate-700 transition cursor-pointer"
+                  onClick={onVolver}
+                  className="gex-btn h-10 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-bold text-slate-700 transition cursor-pointer"
                 >
-                  Nueva solicitud
+                  Volver al menú
                 </button>
                 {accion === 'horarios' ? (
                   // Con la solicitud ya guardada, el estudiante ve las secciones abiertas de su carrera
@@ -1348,15 +1777,15 @@ function RegistroPlan({
                     Ver horarios de mi carrera
                     <ExternalLink className="w-4 h-4" aria-hidden="true" />
                   </a>
-                ) : (
+                ) : onVerFicha ? (
                   <button
                     type="button"
-                    onClick={onVolver}
-                    className="h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition cursor-pointer"
+                    onClick={onVerFicha}
+                    className="gex-btn h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition cursor-pointer"
                   >
-                    Listo
+                    Ver seguimiento en mi ficha
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           </section>
@@ -1379,6 +1808,60 @@ function RegistroPlan({
                 {plan.etiqueta}
               </span>
             </div>
+
+            {/* Aviso si el intento anterior en esta opción fue marcado como No aprobado */}
+            {solicitudNoAprobada && (
+              <div className="px-5 sm:px-6 py-3 bg-amber-50/85 flex items-start gap-2.5 text-xs sm:text-sm text-amber-950">
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="font-bold">Resultado anterior: No aprobado</p>
+                  <p className="mt-0.5 text-amber-900/90 leading-snug">
+                    {solicitudNoAprobada.resultado_nota
+                      ? `${solicitudNoAprobada.resultado_nota} · `
+                      : ''}
+                    El Centro de Informática habilitó nuevamente esta opción para que puedas registrar una nueva solicitud.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Aviso si la solicitud previa de esta misma opción fue observada */}
+            {!solicitudNoAprobada && solicitudObservada && (
+              <div className="px-5 sm:px-6 py-3 bg-rose-50/80 flex items-start gap-2.5 text-xs sm:text-sm text-rose-900">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="font-bold">Tu solicitud anterior en esta opción fue observada</p>
+                  <p className="mt-0.5 text-rose-800/90 leading-snug">
+                    {solicitudObservada.comentario || 'Corrige los datos o documentos indicados y envía una nueva solicitud.'}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Aviso preventivo si ya tiene una solicitud activa en OTRA opción */}
+            {!solicitudNoAprobada && !solicitudObservada && otrasSolicitudesActivas.length > 0 && (
+              <div className="px-5 sm:px-6 py-3 bg-amber-50/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs sm:text-sm text-amber-950">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <p className="leading-snug">
+                    Ya tienes una solicitud activa en{' '}
+                    <strong className="font-bold">
+                      {otrasSolicitudesActivas.map((s) => nombreCortoPlan(planes, s.plan)).join(' y ')}
+                    </strong>
+                    . Solo regístrate aquí si deseas tramitar también esta otra modalidad.
+                  </p>
+                </div>
+                {otrasSolicitudesActivas.length === 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onElegirOtroPlan(otrasSolicitudesActivas[0].plan)}
+                    className="shrink-0 self-start sm:self-center text-xs font-bold text-amber-900 underline underline-offset-2 hover:text-amber-950 cursor-pointer"
+                  >
+                    Ver mi registro actual
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Pestañas de pasos cuando el plan tiene 2 etapas (Validación, Convalidación, PROTECH) */}
             {tieneDosPasos && (
@@ -1634,6 +2117,12 @@ function RegistroPlan({
                           color={plan.acento}
                         />
                       ))}
+                    </div>
+                  )}
+
+                  {accion === 'solicitud' && (
+                    <div className="mb-2.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-teal-950">
+                      Para realizar el pago, primero se procederá con la revisión de la documentación presentada. De encontrarse todo conforme, se le notificará mediante correo electrónico para que pueda efectuar el pago correspondiente y, posteriormente, proceder con la convalidación.
                     </div>
                   )}
 

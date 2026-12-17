@@ -122,6 +122,20 @@ const ESTILO_ESTADO: Record<string, { texto: string; estilo: string; Icon: Lucid
 };
 
 function getEstadoBadgeInfo(sol: SolicitudEstadoEstudiante) {
+  if (sol.resultado === 'aprobado') {
+    return {
+      texto: 'Aprobado',
+      estilo: 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100',
+      Icon: CheckCircle2,
+    };
+  }
+  if (sol.resultado === 'no_aprobado') {
+    return {
+      texto: 'No aprobó · Habilitado nuevo registro',
+      estilo: 'bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100',
+      Icon: XCircle,
+    };
+  }
   if (sol.estado === 'rechazada') {
     return {
       texto: 'Observada',
@@ -188,6 +202,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
   }, [cargarEstado]);
 
   const solicitudActiva = solicitudes.length > 0 ? solicitudes[0] : null;
+  const solicitudAprobada = solicitudes.find((s) => s.resultado === 'aprobado') ?? null;
 
   // 1. Separar apellidos y nombres
   const partes = e.nombres.trim().split(/\s+/);
@@ -332,9 +347,17 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
       ? planes.rutas
       : planes.tradicional;
 
-  // Casos del boceto: 0 → menú de opciones · en proceso → panel + menú · meta cumplida → panel de felicitaciones
+  const acreditadoPorSolicitud = Boolean(solicitudAprobada);
+
+  // Casos del boceto: 0 → menú de opciones · en proceso → panel + menú · meta cumplida (o solicitud aprobada) → 100% acreditado
   const caso: 'sin-cursos' | 'en-curso' | 'acreditado' =
-    !plan ? 'sin-cursos' : plan.aprobados >= plan.totalMeta ? 'acreditado' : 'en-curso';
+    acreditadoPorSolicitud
+      ? 'acreditado'
+      : !plan
+        ? 'sin-cursos'
+        : plan.aprobados >= plan.totalMeta
+          ? 'acreditado'
+          : 'en-curso';
 
   /** Tarjeta de un curso: 2 en la primera fila y el tercero a todo el ancho en la segunda */
   const renderCurso = (curso: Curso, index: number, total: number) => {
@@ -458,12 +481,12 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
    */
   const renderPanel = () => {
     const totalMeta = plan ? plan.totalMeta : 3;
-    const aprobados = plan ? plan.aprobados : 0;
+    const aprobados = acreditadoPorSolicitud ? totalMeta : plan ? plan.aprobados : 0;
     const pendientes = Math.max(0, totalMeta - aprobados);
     const cursosLista = plan ? plan.cursos : cursosTradicional;
 
     const encabezado =
-      caso === 'acreditado' && plan ? (
+      caso === 'acreditado' ? (
         <>
           <span className="inline-flex items-center gap-1 text-[10px] grande:text-xs font-bold uppercase tracking-wider text-emerald-700">
             <CheckCircle2 className="w-3 h-3 grande:w-3.5 grande:h-3.5" />
@@ -472,6 +495,11 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
           <h3 className="text-base sm:text-lg lg:text-base 2xl:text-xl grande:text-2xl font-extrabold text-slate-900 leading-tight mt-0.5">
             ¡Felicitaciones! Terminaste Computación
           </h3>
+          {solicitudAprobada && (
+            <p className="text-xs grande:text-sm text-emerald-800/90 mt-0.5 grande:mt-1 font-medium">
+              Aprobaste {getNombrePlan(solicitudAprobada.plan)} · Tu acreditación en Computación está al 100%.
+            </p>
+          )}
         </>
       ) : caso === 'en-curso' && plan ? (
         <>
@@ -528,7 +556,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
             {encabezado}
           </div>
 
-          {(caso !== 'acreditado' || solicitudActiva) && (
+          {(caso !== 'acreditado' || (solicitudActiva && !acreditadoPorSolicitud)) && (
             <div className="sm:self-end shrink-0 relative">
               {botonMenuOpciones}
             </div>
@@ -536,8 +564,31 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
         </div>
 
         {/* Cuerpo del panel */}
-        {/* Sin cursos y con una solicitud enviada: su seguimiento. Si no, los cursos (pendientes en 0 %) */}
-        {caso === 'sin-cursos' && solicitudActiva ? (
+        {/* Si acreditó por GEX/opción sin cursos regulares, muestra constancia de acreditación; si no, seguimiento o cursos */}
+        {acreditadoPorSolicitud && !plan && solicitudAprobada ? (
+            <div className="p-4 sm:p-6 flex flex-col items-center justify-center text-center gap-3 min-h-0 flex-1 bg-emerald-50/30">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div className="max-w-md space-y-1">
+                <p className="text-sm sm:text-base font-extrabold text-slate-900">
+                  Acreditación aprobada · {getNombrePlan(solicitudAprobada.plan)}
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  {solicitudAprobada.resultado_nota ||
+                    'El Centro de Informática registró tu aprobación. Ya completaste el requisito de Computación.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalSeguimientoAbierto(true)}
+                className="gex-btn inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <ClipboardCheck className="w-4 h-4" />
+                Ver detalle de mi acreditación
+              </button>
+            </div>
+        ) : caso === 'sin-cursos' && solicitudActiva ? (
             <div className="p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-3 min-h-0 flex-1">
               <p className="text-sm text-slate-600 max-w-md">
                 Ya enviaste una solicitud al Centro de Informática. Revisa en qué paso va.

@@ -13,6 +13,7 @@ import {
   ArrowRight,
   CalendarRange,
   Loader2,
+  MailCheck,
 } from 'lucide-react';
 import type { CuotaPrograma } from '../data/planesComputacion';
 import { obtenerCostosInformatica, type CostosInformatica, type MontoModalidad } from '../services/costosService';
@@ -417,6 +418,15 @@ export default function ModalGuiaPago({
 
           {tabActiva === 'bancos' && (
             <div className="space-y-6">
+              {pago && (
+                <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
+                  <MailCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="leading-relaxed">
+                    Para realizar el pago, primero se procederá con la revisión de la documentación presentada. De encontrarse todo conforme, se le notificará mediante correo electrónico para que pueda efectuar el pago correspondiente y, posteriormente, proceder con la convalidación.
+                  </p>
+                </div>
+              )}
+
               <section>
                 <h4 className="text-sm font-bold text-slate-900">Paga en cualquiera de estos canales</h4>
                 <p className="mt-1 text-sm text-slate-500">
