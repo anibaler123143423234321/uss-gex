@@ -1453,7 +1453,7 @@ function RegistroPlan({
       : 'Adjuntar documentos';
 
   const validarPaso1 = (): string => {
-    if (!alumno) return 'Primero ingresa con tu código o correo institucional.';
+    if (!alumno) return 'Primero verifica tu correo con el código que te enviamos.';
     if (!/^9\d{8}$/.test(celular.trim())) return 'El celular debe tener 9 dígitos y empezar con 9.';
     return '';
   };
