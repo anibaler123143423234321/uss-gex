@@ -108,9 +108,16 @@ export interface CodigoEnviado {
   minutos: number;
 }
 
+let resumenPendiente: Promise<{ total: number }> | null = null;
+
 export const accesoService = {
-  /** Cuántos estudiantes tiene GEX: la cifra de la portada, sin datos de nadie. */
-  resumen: () => pedir<{ total: number }>('/resumen'),
+  /** Compartir la petición si la portada vuelve a montarse antes de recibir el total. */
+  resumen() {
+    resumenPendiente ??= pedir<{ total: number }>('/resumen').finally(() => {
+      resumenPendiente = null;
+    });
+    return resumenPendiente;
+  },
 
   /** Acceso directo temporal sin envío ni validación de código por correo. */
   async ingresar(identificador: string): Promise<EstudianteGEX> {

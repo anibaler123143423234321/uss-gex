@@ -86,13 +86,16 @@ export default function App() {
     guardarSesion({ opciones: mostrarComoAcreditar, plan: planElegido });
   }, [restaurando, mostrarComoAcreditar, planElegido]);
 
-  // Cifra de la portada: solo el total, la nómina no sale del servidor
+  const enPortada = !restaurando && !mostrarComoAcreditar && !selected;
   useEffect(() => {
+    if (!enPortada) return;
+    let activo = true;
     accesoService
       .resumen()
-      .then((r) => setTotal(r.total))
-      .catch(() => setTotal(null));
-  }, []);
+      .then((r) => { if (activo) setTotal(r.total); })
+      .catch(() => { if (activo) setTotal(null); });
+    return () => { activo = false; };
+  }, [enPortada]);
 
   const salir = () => {
     cerrarSesion();
@@ -248,7 +251,7 @@ export default function App() {
   );
 
   // La portada va sin envoltorio: header.nav y main quedan directo en #root
-  if (!restaurando && !mostrarComoAcreditar && !selected) return portada;
+  if (enPortada) return portada;
 
   return (
     <div
