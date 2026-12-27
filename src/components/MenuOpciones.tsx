@@ -210,8 +210,7 @@ export default function MenuOpciones({
   // Al pasar de la lista al registro (o volver) se empieza desde arriba; en escritorio el scroll
   // no es de la ventana sino del contenedor del <main> (ver App)
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-    document.querySelector('main')?.parentElement?.scrollTo({ top: 0 });
+    if (!plan) volverAlInicio();
   }, [plan]);
 
   if (elegido) {
@@ -336,12 +335,12 @@ export default function MenuOpciones({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 sm:pl-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 sm:pl-2">
             {solicitudesActivas.length === 1 && (
               <button
                 type="button"
                 onClick={() => onPlan(solicitudesActivas[0].plan)}
-                className="gex-btn h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="gex-btn min-h-11 lg:min-h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 Ver mi solicitud
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -351,7 +350,7 @@ export default function MenuOpciones({
               <button
                 type="button"
                 onClick={onVerFicha}
-                className="gex-btn h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 ring-1 ring-slate-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="gex-btn min-h-11 lg:min-h-9 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 ring-1 ring-slate-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 Ver en mi ficha
               </button>
@@ -412,7 +411,7 @@ export default function MenuOpciones({
             <button
               type="button"
               onClick={() => abrirGuiaPago('tramites')}
-              className="inline-flex items-center gap-1 font-bold text-uss-blue hover:text-blue-800 underline underline-offset-2 cursor-pointer transition"
+              className="inline-flex min-h-11 lg:min-h-0 items-center gap-1 font-bold text-uss-blue hover:text-blue-800 underline underline-offset-2 cursor-pointer transition"
             >
               <Info className="w-3.5 h-3.5" />
               Ver detalles y cómo pagar
@@ -776,7 +775,7 @@ function DocumentosEmitidos({
         <button
           type="button"
           onClick={onVerDetallesPago}
-          className={`w-full text-center font-semibold text-uss-blue hover:text-blue-800 underline underline-offset-2 cursor-pointer transition py-0.5 inline-flex items-center justify-center gap-1 ${
+          className={`w-full min-h-11 lg:min-h-0 text-center font-semibold text-uss-blue hover:text-blue-800 underline underline-offset-2 cursor-pointer transition py-0.5 inline-flex items-center justify-center gap-1 ${
             compacto ? 'text-[10px]' : 'text-[11px]'
           }`}
         >
@@ -797,7 +796,7 @@ function DatosMatriz({ plan, compacto = false }: { plan: PlanOpcion; compacto?: 
       <div className="space-y-1.5 text-xs">
         <div>
           <span className="text-[10px] uppercase font-bold text-slate-500 block leading-tight">Dirigido a</span>
-          <span className="font-semibold text-slate-800 leading-tight block truncate" title={plan.dirigidoA}>
+          <span className="font-semibold text-slate-800 leading-tight block lg:truncate" title={plan.dirigidoA}>
             {plan.dirigidoA}
           </span>
         </div>
@@ -805,7 +804,7 @@ function DatosMatriz({ plan, compacto = false }: { plan: PlanOpcion; compacto?: 
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-500 block leading-tight">Requisito</span>
             <span
-              className={`leading-tight block truncate ${!sinRequisito ? 'font-bold' : 'font-semibold text-slate-800'}`}
+              className={`leading-tight block lg:truncate ${!sinRequisito ? 'font-bold' : 'font-semibold text-slate-800'}`}
               style={!sinRequisito ? { color: plan.acento } : undefined}
             >
               {plan.requisitoPrincipal || 'Ninguno'}
@@ -813,7 +812,7 @@ function DatosMatriz({ plan, compacto = false }: { plan: PlanOpcion; compacto?: 
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-500 block leading-tight">Acreditación</span>
-            <span className="font-semibold text-slate-800 leading-tight block truncate">
+            <span className="font-semibold text-slate-800 leading-tight block lg:truncate">
               {plan.formaAcreditacion}
             </span>
           </div>
@@ -1059,7 +1058,7 @@ function ListaPuntos({ items, compacto = false }: { items: string[]; compacto?: 
         {items.map((item) => (
           <li key={item} className="flex items-start gap-1.5 text-[11px] text-slate-700 leading-tight">
             <span className="mt-1 w-1 h-1 rounded-full bg-slate-400 shrink-0" />
-            <span className="truncate" title={item}>{item}</span>
+            <span className="lg:truncate" title={item}>{item}</span>
           </li>
         ))}
       </ul>
@@ -1204,13 +1203,9 @@ function CalendarioEntrevista({
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
 
-  const [anioVista, setAnioVista] = useState(() => (hoy.getFullYear() > anioMax ? anioMax : hoy.getFullYear()));
-  const [mesVista, setMesVista] = useState(() => {
-    if (hoy.getFullYear() === anioMax && hoy.getMonth() <= mesMax) {
-      return hoy.getMonth();
-    }
-    return mesMax;
-  });
+  // Si el plazo cruza a otro año, el calendario sigue abriendo en el mes actual.
+  const [anioVista, setAnioVista] = useState(() => hoy > fechaMax ? anioMax : hoy.getFullYear());
+  const [mesVista, setMesVista] = useState(() => hoy > fechaMax ? mesMax : hoy.getMonth());
 
   const puedeRetroceder = anioVista > hoy.getFullYear() || (anioVista === hoy.getFullYear() && mesVista > hoy.getMonth());
   const puedeAvanzar = anioVista < anioMax || (anioVista === anioMax && mesVista < mesMax);
@@ -1240,7 +1235,7 @@ function CalendarioEntrevista({
   const diasEnMes = new Date(anioVista, mesVista + 1, 0).getDate();
 
   return (
-    <div className="mt-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+    <div className="mt-2.5 rounded-2xl border border-slate-200 bg-white p-2 sm:p-3.5 shadow-sm">
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
         <div className="flex items-center gap-1.5">
           <Calendar className="w-4 h-4 text-uss-blue" />
@@ -1253,7 +1248,7 @@ function CalendarioEntrevista({
             type="button"
             disabled={!puedeRetroceder}
             onClick={irMesAnterior}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            className="w-10 h-10 lg:w-7 lg:h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
             aria-label="Mes anterior"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -1262,7 +1257,7 @@ function CalendarioEntrevista({
             type="button"
             disabled={!puedeAvanzar}
             onClick={irMesSiguiente}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+            className="w-10 h-10 lg:w-7 lg:h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
             aria-label="Mes siguiente"
           >
             <ChevronRight className="w-4 h-4" />
@@ -1309,7 +1304,7 @@ function CalendarioEntrevista({
               disabled={bloqueado}
               title={motivoBloqueo || `Elegir ${dia} de ${MESES_CALENDARIO[mesVista]}`}
               onClick={() => onChange(iso)}
-              className={`h-8 rounded-lg text-xs font-semibold flex items-center justify-center transition relative ${
+              className={`h-10 lg:h-8 rounded-lg text-xs font-semibold flex items-center justify-center transition relative ${
                 seleccionado
                   ? 'bg-uss-blue text-white shadow-sm font-bold ring-2 ring-blue-300'
                   : bloqueado
@@ -1333,7 +1328,7 @@ function CalendarioEntrevista({
         <div className="mt-3 p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60 flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0">
             <Check className="w-4 h-4 text-uss-blue shrink-0" />
-            <span className="text-slate-800 truncate">
+            <span className="text-slate-800">
               Día elegido: <strong className="text-uss-blue">{formatearDiaLargo(valor)}</strong>
             </span>
           </div>
@@ -1355,6 +1350,27 @@ function CalendarioEntrevista({
         Las entrevistas se realizan únicamente los <strong>miércoles</strong>. Plazo máximo de inscripción: <strong>{formatearFechaLimite(isoLim)}</strong>.
       </p>
     </div>
+  );
+}
+
+function volverAlInicio() {
+  window.scrollTo({ top: 0 });
+  document.querySelector('main')?.parentElement?.scrollTo({ top: 0 });
+}
+
+function AccesoGuiaPago({ onAbrir }: { onAbrir: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      className="mt-3 flex w-full min-h-11 flex-col items-start gap-1 rounded-xl border border-blue-200/60 bg-blue-50/70 p-3 text-left text-xs hover:bg-blue-100 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+    >
+      <span className="flex items-start gap-2 text-slate-700">
+        <CreditCard className="w-4 h-4 text-uss-blue shrink-0" />
+        ¿Cómo pagar el derecho de trámite o tasas en bancos autorizados?
+      </span>
+      <span className="shrink-0 pl-6 font-bold text-uss-blue sm:pl-0">Ver guía oficial →</span>
+    </button>
   );
 }
 
@@ -1391,6 +1407,7 @@ function RegistroPlan({
   onSolicitudRegistrada: () => Promise<void> | void;
 }) {
   const [pasoTab, setPasoTab] = useState<1 | 2>(1);
+  useEffect(volverAlInicio, [pasoTab]);
   const [celular, setCelular] = useState('');
   const [correoPersonal, setCorreoPersonal] = useState('');
   const [declara, setDeclara] = useState(false);
@@ -1419,6 +1436,8 @@ function RegistroPlan({
 
   // Solo registra quien verificó su correo: sin eso, cualquiera podía registrar a nombre de otro
   const alumno = estudiante;
+  // AccesoGex ya incluye un formulario. Evitar anidarlo en el de inscripción.
+  const ContenedorRegistro = alumno ? 'form' : 'div';
   const esExamen = plan.id !== 'convalidacion';
   const accion = ACCION_PLAN[plan.id];
   const declaracion = DECLARACION[plan.id];
@@ -1613,11 +1632,11 @@ function RegistroPlan({
   };
 
   const INPUT =
-    'w-full h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-uss-blue focus:ring-2 focus:ring-uss-blue/20';
+    'w-full h-11 lg:h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-base lg:text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-uss-blue focus:ring-2 focus:ring-uss-blue/20';
 
   return (
     <div className="max-w-5xl mx-auto w-full">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] items-start">
         {/* En el celular el formulario va primero: el resumen ya se vio en la lista */}
         <div className="order-2 lg:order-1 w-full">
           <ResumenPlan plan={plan} onVerDetallesPago={() => abrirGuiaPago('programa', true)} />
@@ -1634,7 +1653,7 @@ function RegistroPlan({
             </div>
           </section>
         ) : yaRegistrada ? (
-          <section className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-emerald-200 shadow-xs p-5 sm:p-7 flex flex-col justify-between h-full">
+          <section className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-emerald-200 shadow-xs p-4 sm:p-7 [overflow-wrap:anywhere] flex flex-col justify-between h-full">
             <div>
               <div className="flex items-start gap-3.5">
                 <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80 flex items-center justify-center shrink-0">
@@ -1772,7 +1791,7 @@ function RegistroPlan({
                     href={urlHorariosDeEscuela(alumno?.escuela)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="gex-btn h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition inline-flex items-center gap-2"
+                    className="gex-btn min-h-11 px-4 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition inline-flex items-center gap-2"
                   >
                     Ver horarios de mi carrera
                     <ExternalLink className="w-4 h-4" aria-hidden="true" />
@@ -1781,7 +1800,7 @@ function RegistroPlan({
                   <button
                     type="button"
                     onClick={onVerFicha}
-                    className="gex-btn h-10 px-5 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition cursor-pointer"
+                    className="gex-btn min-h-11 px-4 rounded-xl bg-uss-blue hover:brightness-110 text-sm font-bold text-white transition cursor-pointer"
                   >
                     Ver seguimiento en mi ficha
                   </button>
@@ -1790,13 +1809,12 @@ function RegistroPlan({
             </div>
           </section>
         ) : (
-          <form
-            onSubmit={enviar}
-            noValidate
-            className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-slate-200 divide-y divide-slate-100 flex flex-col h-full"
+          <ContenedorRegistro
+            {...(alumno ? { onSubmit: enviar, noValidate: true } : {})}
+            className="order-1 lg:order-2 min-w-0 bg-white rounded-2xl ring-1 ring-slate-200 divide-y divide-slate-100 flex flex-col h-full"
           >
             {/* Encabezado del flujo */}
-            <div className="px-5 sm:px-6 py-3 flex items-center justify-between bg-slate-50/70 rounded-t-2xl">
+            <div className="px-4 sm:px-6 py-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between bg-slate-50/70 rounded-t-2xl">
               <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: plan.acento }} />
                 {plan.id === 'gex' ? 'Inscripción' : plan.nombre.replace(/\n+/g, ' ')}
@@ -1865,14 +1883,14 @@ function RegistroPlan({
 
             {/* Pestañas de pasos cuando el plan tiene 2 etapas (Validación, Convalidación, PROTECH) */}
             {tieneDosPasos && (
-              <div className="px-4 sm:px-6 py-2 bg-slate-50/40 border-b border-slate-100 flex items-center gap-2">
+              <div className="px-3 sm:px-6 py-2 bg-slate-50/40 border-b border-slate-100 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setError('');
                     setPasoTab(1);
                   }}
-                  className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`min-h-11 lg:min-h-0 flex items-center justify-center gap-1.5 py-1.5 px-1 sm:px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
                     pasoTab === 1
                       ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
                       : 'text-slate-500 hover:text-slate-900 hover:bg-white/60'
@@ -1886,13 +1904,13 @@ function RegistroPlan({
                   >
                     1
                   </span>
-                  <span className="truncate">Tus datos y proceso</span>
+                  <span>Tus datos<span className="hidden sm:inline"> y proceso</span></span>
                 </button>
 
                 <button
                   type="button"
                   onClick={avanzarAPaso2}
-                  className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`min-h-11 lg:min-h-0 flex items-center justify-center gap-1.5 py-1.5 px-1 sm:px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
                     pasoTab === 2
                       ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
                       : 'text-slate-500 hover:text-slate-900 hover:bg-white/60'
@@ -1906,7 +1924,8 @@ function RegistroPlan({
                   >
                     2
                   </span>
-                  <span className="truncate">{tituloPaso2}</span>
+                  <span className="sm:hidden">{accion === 'entrevista' ? 'Entrevista' : 'Documentos'}</span>
+                  <span className="hidden sm:inline">{tituloPaso2}</span>
                 </button>
               </div>
             )}
@@ -1931,13 +1950,13 @@ function RegistroPlan({
                         </div>
                         <div className="min-w-0">
                           <dt className="text-xs text-slate-500">Escuela</dt>
-                          <dd className="font-semibold text-slate-900 truncate" title={alumno.escuela || '—'}>
+                          <dd className="font-semibold text-slate-900 [overflow-wrap:anywhere]" title={alumno.escuela || '—'}>
                             {alumno.escuela || '—'}
                           </dd>
                         </div>
                         <div className="min-w-0">
                           <dt className="text-xs text-slate-500">Correo USS</dt>
-                          <dd className="font-semibold text-slate-900 truncate" title={alumno.correoInstitucional || '—'}>
+                          <dd className="font-semibold text-slate-900 [overflow-wrap:anywhere]" title={alumno.correoInstitucional || '—'}>
                             {alumno.correoInstitucional || '—'}
                           </dd>
                         </div>
@@ -1978,22 +1997,7 @@ function RegistroPlan({
                     </div>
                   </div>
 
-                  {/* Guía oficial de pagos para el estudiante */}
-                  <div className="mt-3 rounded-xl bg-blue-50/70 border border-blue-200/60 p-2.5 flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <CreditCard className="w-4 h-4 text-uss-blue shrink-0" />
-                      <span className="text-slate-700 truncate">
-                        ¿Cómo pagar el derecho de trámite o tasas en bancos autorizados?
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => abrirGuiaPago('programa', true)}
-                      className="font-bold text-uss-blue hover:underline shrink-0 cursor-pointer"
-                    >
-                      Ver guía oficial →
-                    </button>
-                  </div>
+                  <AccesoGuiaPago onAbrir={() => abrirGuiaPago('programa', true)} />
                 </PasoRegistro>
               </>
             ) : pasoTab === 1 ? (
@@ -2017,13 +2021,13 @@ function RegistroPlan({
                         </div>
                         <div className="min-w-0">
                           <dt className="text-slate-500">Escuela</dt>
-                          <dd className="font-semibold text-slate-900 truncate" title={alumno.escuela || '—'}>
+                          <dd className="font-semibold text-slate-900 [overflow-wrap:anywhere]" title={alumno.escuela || '—'}>
                             {alumno.escuela || '—'}
                           </dd>
                         </div>
                         <div className="min-w-0">
                           <dt className="text-slate-500">Correo USS</dt>
-                          <dd className="font-semibold text-slate-900 truncate" title={alumno.correoInstitucional || '—'}>
+                          <dd className="font-semibold text-slate-900 [overflow-wrap:anywhere]" title={alumno.correoInstitucional || '—'}>
                             {alumno.correoInstitucional || '—'}
                           </dd>
                         </div>
@@ -2079,22 +2083,7 @@ function RegistroPlan({
                     ))}
                   </ol>
 
-                  {/* Guía oficial de pagos */}
-                  <div className="mt-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60 p-2.5 flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <CreditCard className="w-4 h-4 text-uss-blue shrink-0" />
-                      <span className="text-slate-700 truncate">
-                        ¿Cómo pagar el derecho de trámite o tasas en bancos autorizados?
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => abrirGuiaPago('programa', true)}
-                      className="font-bold text-uss-blue hover:underline shrink-0 cursor-pointer"
-                    >
-                      Ver guía oficial →
-                    </button>
-                  </div>
+                  <AccesoGuiaPago onAbrir={() => abrirGuiaPago('programa', true)} />
                 </PasoRegistro>
               </>
             ) : (
@@ -2178,7 +2167,7 @@ function RegistroPlan({
             )}
 
             {/* BARRA INFERIOR DE ACCIONES */}
-            <div className="px-5 sm:px-6 py-3 space-y-2 mt-auto">
+            <div className="px-4 sm:px-6 py-3 space-y-2 mt-auto">
               {error && (
                 <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 ring-1 ring-red-200 px-3 py-2 text-xs text-red-800">
                   <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -2188,14 +2177,14 @@ function RegistroPlan({
 
               {tieneDosPasos && pasoTab === 1 ? (
                 /* Botón avanzar al paso 2 */
-                <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                   <span className="text-xs font-medium text-slate-500">
                     Paso 1 de 2: Verifica tus datos antes de continuar
                   </span>
                   <button
                     type="button"
                     onClick={avanzarAPaso2}
-                    className="h-11 px-5 rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition hover:brightness-110 cursor-pointer shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uss-blue shrink-0"
+                    className="min-h-11 px-2 sm:px-5 rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition hover:brightness-110 cursor-pointer shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uss-blue shrink-0"
                     style={{ backgroundColor: plan.acento }}
                   >
                     <span>{textoBotonAvanzar}</span>
@@ -2219,7 +2208,7 @@ function RegistroPlan({
                     }
                   />
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-col-reverse sm:flex-row gap-2 shrink-0">
                     {tieneDosPasos && (
                       <button
                         type="button"
@@ -2227,7 +2216,7 @@ function RegistroPlan({
                           setError('');
                           setPasoTab(1);
                         }}
-                        className="h-11 px-3.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer inline-flex items-center gap-1.5"
+                        className="h-11 px-3.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer inline-flex items-center justify-center gap-1.5"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
                         <span>Volver</span>
@@ -2236,8 +2225,8 @@ function RegistroPlan({
 
                     <button
                       type="submit"
-                      disabled={!!enviando}
-                      className="h-11 px-6 rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition hover:brightness-110 disabled:opacity-60 cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uss-blue shadow-xs"
+                      disabled={!alumno || !!enviando}
+                      className="min-h-11 px-3 sm:px-6 rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition hover:brightness-110 disabled:opacity-60 cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uss-blue shadow-xs"
                       style={{ backgroundColor: plan.acento }}
                     >
                       {enviando && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -2252,7 +2241,7 @@ function RegistroPlan({
                 </div>
               )}
             </div>
-          </form>
+          </ContenedorRegistro>
         )}
       </div>
 
@@ -2280,8 +2269,8 @@ function PasoRegistro({
   children: ReactNode;
 }) {
   return (
-    <section className="px-5 sm:px-6 py-2.5">
-      <div className="flex items-center gap-2.5 mb-2.5">
+    <section className="px-4 sm:px-6 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mb-2.5">
         <span
           className="w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
           style={{ backgroundColor: color }}
@@ -2289,7 +2278,7 @@ function PasoRegistro({
           {numero}
         </span>
         <h3 className="text-base font-bold text-slate-900">{titulo}</h3>
-        {nota && <span className="ml-auto text-xs text-slate-500">{nota}</span>}
+        {nota && <span className="w-full sm:w-auto sm:ml-auto text-xs text-slate-500">{nota}</span>}
       </div>
       {children}
     </section>
@@ -2324,8 +2313,8 @@ function SelectorArchivo({
           <Check className="w-4 h-4 shrink-0" style={{ color }} />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-900 truncate">{documento.etiqueta}</p>
-          <p className={`text-xs truncate ${problema ? 'text-red-700' : 'text-slate-500'}`}>
+          <p className="text-sm font-semibold text-slate-900">{documento.etiqueta}</p>
+          <p className={`text-xs [overflow-wrap:anywhere] ${problema ? 'text-red-700' : 'text-slate-500'}`}>
             {problema || `${archivo.name} · ${peso}`}
           </p>
         </div>
@@ -2345,7 +2334,7 @@ function SelectorArchivo({
     <label className="flex items-center gap-2.5 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 hover:bg-slate-50 px-3 py-1.5 cursor-pointer transition focus-within:border-uss-blue focus-within:ring-2 focus-within:ring-uss-blue/20">
       <Paperclip className="w-4 h-4 shrink-0" style={{ color }} />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-slate-900 truncate" title={documento.etiqueta}>
+        <span className="block text-sm font-semibold text-slate-900" title={documento.etiqueta}>
           {documento.etiqueta}
         </span>
         <span className="block text-xs text-slate-500">
@@ -2375,7 +2364,7 @@ function OpcionesChip({
   color: string;
 }) {
   return (
-    <div role="radiogroup" className="grid gap-2 grid-cols-3">
+    <div role="radiogroup" className="grid gap-2 grid-cols-1 xs:grid-cols-2">
       {opciones.map((o) => {
         const elegido = valor === o.clave;
         return (

@@ -20,7 +20,7 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
       </p>
       <h1
         id="portada-titulo"
-        className="font-display text-[2.15rem] leading-[1.06] sm:text-5xl xl:text-[3.6rem] font-extrabold tracking-tight text-balance mb-4 text-white"
+        className="font-display text-[clamp(1.8125rem,9.3vw,2.15rem)] leading-[1.06] sm:text-5xl xl:text-[3.6rem] font-extrabold tracking-tight text-balance mb-4 text-white"
       >
         {titlePrefix}{' '}
         <span className="text-[#ffc53d] block sm:inline">

@@ -87,6 +87,11 @@ export default function App() {
   }, [restaurando, mostrarComoAcreditar, planElegido]);
 
   const enPortada = !restaurando && !mostrarComoAcreditar && !selected;
+  // El teclado puede haber desplazado la portada al verificar el código.
+  useEffect(() => {
+    if (selected && !mostrarComoAcreditar) window.scrollTo({ top: 0 });
+  }, [selected, mostrarComoAcreditar]);
+
   useEffect(() => {
     if (!enPortada) return;
     let activo = true;
@@ -193,7 +198,7 @@ export default function App() {
           className="hero min-h-[100svh] flex flex-col bg-uss-blue text-white pt-[76px]"
         >
           <div className="wrap flex-1 flex flex-col">
-            <div className="hero-text flex-1 grid lg:grid-cols-12 gap-x-6 gap-y-8 items-start my-auto py-8 lg:py-10">
+            <div className="hero-text flex-1 grid lg:grid-cols-12 gap-x-6 gap-y-8 items-start my-auto py-4 sm:py-8 lg:py-10">
               <div className="lg:col-span-7">
                 <HeroIntro
                   badge={config.badge || 'Centro de Informática • USS'}
@@ -266,9 +271,9 @@ export default function App() {
         /* VISTA: MENÚ DE OPCIONES (misma sesión del estudiante) */
         <div className="flex-1 flex flex-col w-full bg-[#f2f5fb] lg:min-h-0 lg:overflow-hidden">
           {/* Header institucional: mantiene la sesión del estudiante */}
-          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 py-2 sm:py-2.5 px-4 sm:px-6 w-full shrink-0 shadow-xs">
-            <div className="max-w-7xl grande:max-w-[1600px] mx-auto flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 py-2 sm:py-2.5 px-3 sm:px-6 w-full shrink-0 shadow-xs">
+            <div className="max-w-7xl grande:max-w-[1600px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   // Un solo botón para regresar: del registro a las opciones y de las opciones a la ficha
                   onClick={planElegido ? () => setPlanElegido(null) : cerrarOpciones}
@@ -288,13 +293,17 @@ export default function App() {
                   <img
                     src={LOGO_USS}
                     alt="Logo USS"
-                    className="h-7 sm:h-8 w-auto object-contain"
+                    className="h-6 sm:h-8 w-auto object-contain"
                   />
-                  <div className="border-l border-slate-200 pl-3 min-w-0">
-                    <h1 className="text-sm font-bold text-uss-blue leading-tight truncate">
-                      {config.titulo} {config.palabraDestacada}
+                  <div className="border-l border-slate-200 pl-2 sm:pl-3 min-w-0">
+                    <h1 className="text-sm font-bold text-uss-blue leading-tight">
+                      <span className="sm:hidden">GEX</span>
+                      <span className="hidden sm:inline">{config.titulo} {config.palabraDestacada}</span>
                     </h1>
-                    <p className="text-[11px] text-slate-500 truncate">Conoce cómo acreditar</p>
+                    <p className="text-[11px] text-slate-500">
+                      <span className="sm:hidden">{planElegido ? 'Registro' : 'Opciones'}</span>
+                      <span className="hidden sm:inline">Conoce cómo acreditar</span>
+                    </p>
                   </div>
                 </a>
               </div>
@@ -315,11 +324,9 @@ export default function App() {
 
           {/* Planes para acreditar Computación y registro del elegido. El footer es el general.
               En monitores grandes se ensancha para que el comparativo de las 4 tarjetas quepa en una línea */}
-          {/* En escritorio la página no hace scroll (lg:h-screen): lo hace este contenedor, a todo el ancho
-              para que la barra quede en el borde de la ventana. En el celular el espacio de abajo evita que el
-              botón flotante del Agente CINF tape el de enviar */}
+          {/* En escritorio el desplazamiento ocurre dentro de este contenedor. */}
           <div className="flex-1 min-h-0 lg:overflow-y-auto">
-          <main className="w-full max-w-7xl grande:max-w-[1600px] mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pt-3 lg:pb-2">
+          <main className="w-full max-w-7xl grande:max-w-[1600px] mx-auto px-4 sm:px-6 py-5 lg:pt-3 lg:pb-2">
             <MenuOpciones
               titulo={config.menuTitulo}
               subtitulo={config.menuSubtitulo}
@@ -362,12 +369,7 @@ export default function App() {
         null
       )}
 
-      {/* Footer desacoplado */}
-      {(selected || mostrarComoAcreditar) && (
-        <Footer variant={selected ? 'compact' : 'legal'} />
-      )}
-
-      {/* Agente CINF (Solo activo cuando se consulta un estudiante) */}
+      {/* En móvil el acceso al chat tiene su propio espacio entre la ficha y los enlaces. */}
       {selected && (
         <CinfAgentChat
           estudiante={selected}
@@ -375,6 +377,9 @@ export default function App() {
           onNavigateComoAcreditar={() => setMostrarComoAcreditar(true)}
           ocultarDock={mostrarComoAcreditar}
         />
+      )}
+      {(selected || mostrarComoAcreditar) && (
+        <Footer variant={selected ? 'compact' : 'legal'} />
       )}
     </div>
   );

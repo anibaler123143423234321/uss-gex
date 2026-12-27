@@ -142,7 +142,7 @@ export default function AccesoGex({ variante, onEntrar, config, inputId = 'gex-i
     : {
         etiqueta: 'block text-sm font-semibold text-slate-800 mb-1',
         input:
-          'w-full h-11 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-uss-blue focus:ring-2 focus:ring-uss-blue/20',
+          'w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-uss-blue focus:ring-2 focus:ring-uss-blue/20',
         boton:
           'gex-btn shrink-0 h-11 px-4 rounded-xl bg-uss-blue hover:bg-[#062a80] text-white text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-wait',
         texto: 'text-sm text-slate-600',
@@ -182,13 +182,13 @@ export default function AccesoGex({ variante, onEntrar, config, inputId = 'gex-i
               setIdentificador(e.target.value.replace(/\s/g, ''));
               if (error) setError('');
             }}
-            placeholder={porCodigo && porCorreo ? 'Código o correo @uss.edu.pe' : porCodigo ? 'Código universitario' : 'Correo @uss.edu.pe'}
+            placeholder={porCodigo && porCorreo ? (enPortada ? 'Código o correo @uss.edu.pe' : 'Código o correo USS') : porCodigo ? 'Código universitario' : 'Correo @uss.edu.pe'}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
             maxLength={80}
             aria-invalid={Boolean(error)}
-            className={`flex-1 min-w-0 ${estilos.input}`}
+            className={`sm:flex-1 min-w-0 ${estilos.input}`}
           />
           <button type="submit" disabled={trabajando} className={estilos.boton}>
             {trabajando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
@@ -214,7 +214,7 @@ export default function AccesoGex({ variante, onEntrar, config, inputId = 'gex-i
       <p className={`flex items-start gap-2 mb-3 ${estilos.texto}`}>
         <MailCheck className={`w-5 h-5 shrink-0 ${enPortada ? 'text-[#ffc53d]' : 'text-uss-blue'}`} aria-hidden="true" />
         <span>
-          Enviamos un código a <span className={estilos.fuerte}>{pendiente.correo}</span>. Vence en {pendiente.minutos}{' '}
+          Enviamos un código a <span className={`[overflow-wrap:anywhere] ${estilos.fuerte}`}>{pendiente.correo}</span>. Vence en {pendiente.minutos}{' '}
           minutos; si no lo ves, revisa la carpeta de spam.
         </span>
       </p>
@@ -239,7 +239,7 @@ export default function AccesoGex({ variante, onEntrar, config, inputId = 'gex-i
           placeholder="000000"
           maxLength={6}
           aria-invalid={Boolean(error)}
-          className={`flex-1 min-w-0 font-mono text-center tracking-[0.5em] text-lg font-bold placeholder:font-normal ${estilos.input}`}
+          className={`sm:flex-1 min-w-0 font-mono text-center tracking-[0.5em] text-lg font-bold placeholder:font-normal ${estilos.input}`}
         />
         <button type="submit" disabled={trabajando} className={estilos.boton}>
           {trabajando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}

@@ -621,7 +621,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
       Icon: Mail,
       label: 'Correo',
       valor: e.correoInstitucional ? (
-        <a href={`mailto:${e.correoInstitucional}`} className="text-uss-blue hover:underline break-all lg:break-normal">
+        <a href={`mailto:${e.correoInstitucional}`} className="block text-uss-blue hover:underline">
           {e.correoInstitucional}
         </a>
       ) : (
@@ -706,7 +706,7 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
                     <button
                       type="button"
                       onClick={() => setModalSeguimientoAbierto(true)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] lg:text-[9px] grande:text-[11px] font-bold ring-1 transition cursor-pointer group shadow-2xs ${badge.estilo}`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 min-h-10 lg:min-h-0 rounded-full text-[10px] lg:text-[9px] grande:text-[11px] font-bold ring-1 transition cursor-pointer group shadow-2xs ${badge.estilo}`}
                       title="Haz clic para ver el estado de tu trámite"
                     >
                       <IconBadge className="w-3 h-3 lg:w-2.5 lg:h-2.5 shrink-0" />
@@ -739,10 +739,10 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
                 {iniciales}
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm lg:text-[13px] 2xl:text-[15px] grande:text-base font-extrabold leading-snug text-slate-900 truncate" title={e.nombres}>
+                <h2 className="text-sm lg:text-[13px] 2xl:text-[15px] grande:text-base font-extrabold leading-snug text-slate-900 break-words lg:truncate" title={e.nombres}>
                   {e.nombres}
                 </h2>
-                <p className="text-[10px] 2xl:text-xs text-slate-500 font-medium truncate mt-0.5" title={e.escuela}>
+                <p className="text-[10px] 2xl:text-xs text-slate-500 font-medium lg:truncate mt-0.5" title={e.escuela}>
                   {e.escuela || 'Universidad Señor de Sipán'}
                 </p>
               </div>
@@ -779,12 +779,12 @@ export default function StudentDetailView({ estudiante: e, onBack, onOpenComoAcr
           <div className="flex flex-col min-h-0">
             <dl className="flex-1 flex flex-col divide-y divide-slate-100 px-4 lg:px-3.5 grande:px-5 min-h-0">
               {datos.map(({ Icon, label, valor }) => (
-                <div key={label} className="flex items-center justify-between gap-2 py-2.5 lg:py-1.5 2xl:py-2.5 grande:py-3 min-w-0">
+                <div key={label} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2.5 lg:py-1.5 2xl:py-2.5 grande:py-3 min-w-0">
                   <dt className="flex items-center gap-1.5 text-[11px] lg:text-[10px] 2xl:text-[11px] grande:text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
                     <Icon className="w-3.5 h-3.5 lg:w-3 lg:h-3 2xl:w-3.5 2xl:h-3.5 grande:w-4 grande:h-4 text-uss-blue/70 shrink-0" />
                     {label}
                   </dt>
-                  <dd className="min-w-0 text-xs lg:text-[11.5px] 2xl:text-sm grande:text-[15px] font-semibold text-slate-900 leading-snug text-right truncate">
+                  <dd className="min-w-0 max-w-full ml-auto text-xs lg:text-[11.5px] 2xl:text-sm grande:text-[15px] font-semibold text-slate-900 leading-snug text-right [overflow-wrap:anywhere]">
                     {valor}
                   </dd>
                 </div>
@@ -893,23 +893,28 @@ function ModalSeguimientoSolicitud({
     const handleKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') onClose();
     };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose]);
 
   const solicitudPrincipal = solicitudes[0] ?? null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-5 animate-in fade-in duration-200">
       <div
-        className="bg-white rounded-3xl shadow-2xl max-w-4xl xl:max-w-5xl w-full border border-slate-200 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200"
+        className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-w-4xl xl:max-w-5xl w-full max-h-[96dvh] sm:max-h-full border border-slate-200 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
         {/* Header del Modal */}
-        <div className="px-5 sm:px-6 py-3.5 border-b border-slate-200 bg-[#f8fafc] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-[#f8fafc] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-uss-blue flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-uss-blue hidden sm:flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-xs">
               <ClipboardCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -923,7 +928,7 @@ function ModalSeguimientoSolicitud({
                 <span className="text-xs text-slate-500 hidden sm:inline">&bull;</span>
                 <span className="text-xs font-medium text-slate-500 truncate hidden sm:inline">{e.escuela}</span>
               </div>
-              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 truncate mt-0.5" title={e.nombres}>
+              <h3 className="text-sm sm:text-lg font-extrabold text-slate-900 break-words sm:truncate mt-0.5" title={e.nombres}>
                 {e.nombres}
               </h3>
             </div>
@@ -932,15 +937,15 @@ function ModalSeguimientoSolicitud({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer shrink-0"
+            className="w-11 h-11 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer shrink-0"
             aria-label="Cerrar modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Contenido en una sola pantalla sin scroll */}
-        <div className="p-5 sm:p-6 flex flex-col gap-3.5">
+        {/* El historial se desplaza sin perder los controles de la ventana. */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 flex flex-col gap-3.5 [overflow-wrap:anywhere]">
           {cargando ? (
             <div className="py-12 flex flex-col items-center justify-center text-center gap-3">
               <RefreshCw className="w-8 h-8 text-uss-blue animate-spin" />
@@ -1004,7 +1009,7 @@ function ModalSeguimientoSolicitud({
                 </div>
 
                 {/* Stepper de los 5 pasos: listos hasta el estado, el siguiente en curso */}
-                <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
+                <ol className="grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-2.5">
                   {PASOS_TRAMITE.map((pasoItem) => {
                     const cumplidos = getPasosCumplidos(solicitudPrincipal);
                     const completado = pasoItem.paso <= cumplidos;
@@ -1014,7 +1019,7 @@ function ModalSeguimientoSolicitud({
                       <li
                         key={pasoItem.paso}
                         aria-current={activo ? 'step' : undefined}
-                        className={`rounded-xl p-2.5 sm:p-3 border transition-all flex flex-col justify-between last:col-span-2 sm:last:col-span-1 ${
+                        className={`rounded-xl p-2.5 sm:p-3 border transition-all flex flex-col justify-between last:col-span-2 md:last:col-span-1 ${
                           completado
                             ? 'bg-emerald-50/60 border-emerald-200/90 text-emerald-900 shadow-2xs'
                             : activo
@@ -1049,13 +1054,13 @@ function ModalSeguimientoSolicitud({
 
                         <div className="mt-1.5 min-w-0">
                           <h6
-                            className={`text-xs font-bold leading-tight line-clamp-2 ${
+                            className={`text-xs font-bold leading-tight ${
                               activo ? 'text-uss-blue' : completado ? 'text-emerald-900' : 'text-slate-700'
                             }`}
                           >
                             {pasoItem.titulo}
                           </h6>
-                          <p className="text-[10px] text-slate-500 leading-tight mt-0.5 line-clamp-1">
+                          <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
                             {pasoItem.subtitulo}
                           </p>
                         </div>
@@ -1150,13 +1155,13 @@ function ModalSeguimientoSolicitud({
                   <h6 className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-2">
                     Historial de tu trámite ({solicitudPrincipal.historial.length})
                   </h6>
-                  <ul className="space-y-2 max-h-36 overflow-y-auto pr-1">
+                  <ul className="space-y-2">
                     {solicitudPrincipal.historial.map((h) => {
                       const pasoInfo = PASOS_TRAMITE.find((p) => p.clave === h.estado);
                       const etiquetaEstado =
                         h.estado === 'rechazada' ? 'Observada' : pasoInfo ? `${pasoInfo.paso} · ${pasoInfo.titulo}` : h.estado;
                       return (
-                        <li key={h.id} className="flex items-start gap-2.5 text-xs bg-white rounded-xl px-3 py-2 border border-slate-200/80">
+                        <li key={h.id} className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2.5 text-xs bg-white rounded-xl px-3 py-2 border border-slate-200/80">
                           <span className="text-[10px] font-mono text-slate-400 shrink-0 pt-0.5">
                             {formatFecha(h.created_at)}
                           </span>
@@ -1189,14 +1194,15 @@ function ModalSeguimientoSolicitud({
         </div>
 
         {/* Footer del Modal */}
-        <div className="px-5 sm:px-6 py-3 border-t border-slate-200 bg-[#f8fafc] flex items-center justify-between gap-2 shrink-0 flex-wrap">
+        <div className="px-3 sm:px-6 py-2 sm:py-3 border-t border-slate-200 bg-[#f8fafc] flex items-center justify-between gap-2 shrink-0 flex-wrap [&_button]:min-h-11 lg:[&_button]:min-h-0">
           <button
             type="button"
             onClick={onRecargar}
+            aria-label="Actualizar estado"
             className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${cargando ? 'animate-spin' : ''}`} />
-            Actualizar estado
+            <span className="hidden sm:inline">Actualizar estado</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -1217,7 +1223,7 @@ function ModalSeguimientoSolicitud({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer"
+              className="px-3 sm:px-5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer"
             >
               Cerrar
             </button>

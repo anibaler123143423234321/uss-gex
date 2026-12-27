@@ -9,6 +9,7 @@ export default {
     extend: {
       // Monitores grandes (1920×1080): la ficha del estudiante crece. Las laptops bajas siguen compactas
       screens: {
+        xs: '390px',
         grande: { raw: '(min-width: 1440px) and (min-height: 820px)' },
       },
       colors: {

@@ -64,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onBack}
             type="button"
-            className="lg:hidden w-11 h-11 -ml-1 rounded-xl flex items-center justify-center text-slate-600 hover:text-uss-blue hover:bg-slate-100 transition cursor-pointer"
+            className="lg:hidden shrink-0 w-11 h-11 -ml-1 rounded-xl flex items-center justify-center text-slate-600 hover:text-uss-blue hover:bg-slate-100 transition cursor-pointer"
             aria-label="Salir de mi ficha"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -81,11 +81,15 @@ export const Header: React.FC<HeaderProps> = ({
             className="h-7 sm:h-8 w-auto object-contain"
           />
           <div className="border-l border-slate-200 pl-2.5 min-w-0">
-            <h1 className="text-sm font-bold text-uss-blue leading-tight truncate">
+            <h1 className="text-sm font-bold text-uss-blue leading-tight">
               <span className="hidden sm:inline">{titulo} </span>
-              {subtitulo}
+              <span className="xs:hidden">GEX</span>
+              <span className="hidden xs:inline">{subtitulo}</span>
             </h1>
-            <p className="text-[11px] lg:text-[10px] text-slate-500 truncate">Portal oficial de verificación</p>
+            <p className="text-[11px] lg:text-[10px] text-slate-500">
+              <span className="xs:hidden">Mi ficha</span>
+              <span className="hidden xs:inline">Portal oficial de verificación</span>
+            </p>
           </div>
         </a>
         <div className="ml-auto flex items-center gap-2">

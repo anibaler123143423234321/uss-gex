@@ -127,3 +127,16 @@
 @media (max-width: 639px) {
   .wrap { width: calc(100% - 2 * 20px); }
 }
+
+/* En horizontal, dejar que la guía completa se desplace en un solo panel. */
+@media (max-height: 500px) {
+  .gex-guia-pago {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .gex-guia-contenido {
+    overflow: visible;
+  }
+}
