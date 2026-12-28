@@ -261,11 +261,11 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     acento: '#073299',
     etiqueta: 'Curso de acreditación',
     nombre: 'Programa GEX',
-    resumen: 'Programa único del año: 8 meses desde el 4 de enero, con clases en vivo los viernes de 7 a 10 p. m.',
+    resumen: 'Programa único del año: 8 meses desde el 8 de enero, con clases en vivo los viernes de 7 a 10 p. m.',
     precio: 'S/ 550',
     precioNota: 'Pago total: 3 meses de S/ 100 + S/ 250 final',
     insignia: 'Certificado',
-    // Las solicitudes cierran el 25 de diciembre como en las demás opciones; el 4 de enero es el inicio
+    // Las solicitudes cierran el 25 de diciembre como en las demás opciones; el 8 de enero es el inicio
     fechaLimite: '2026-12-25T23:59',
     etapas: [
       { duracion: '3 meses', periodo: 'Enero – Marzo', costo: 'S/ 100 por mes', detalle: 'Clases en vivo los viernes de 7:00 a 10:00 p. m.' },
@@ -273,7 +273,7 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
       { duracion: '1 mes', periodo: 'Agosto', costo: 'S/ 250', detalle: 'Examen de certificación de Google' },
     ],
     programa: {
-      inicio: '2027-01-04',
+      inicio: '2027-01-08',
       duracion: '8 meses',
       horario: 'Viernes de 7:00 a 10:00 p. m.',
       condiciones: [
@@ -461,7 +461,7 @@ export function formatearFechaLimite(fechaIso?: string): string {
   return `hasta el ${dia} de ${mes} · ${hora12}${minutos} ${periodo}`;
 }
 
-/** "2027-01-04" → "lunes 4 de enero de 2027" */
+/** "2027-01-08" → "viernes 8 de enero de 2027" */
 export function formatearInicio(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const fecha = new Date(y, (m || 1) - 1, d || 1);
@@ -507,7 +507,7 @@ export function urlPreinscripcionWhatsApp(plan: PlanOpcionId, nombres?: string):
     case 'gex':
       mensaje = `COMPROMISO DE PREINSCRIPCIÓN
 
-Yo, ${nombre}, manifiesto mi interés en preinscribirme en el curso Computación para Gente con Experiencia, cuyo inicio está previsto para el 04 de enero.`;
+Yo, ${nombre}, manifiesto mi interés en preinscribirme en el curso Computación para Gente con Experiencia, cuyo inicio está previsto para el 08 de enero.`;
       break;
     case 'validacion':
       mensaje = `PREINSCRIPCIÓN PARA EVALUACIÓN DOCUMENTARIA
@@ -571,6 +571,11 @@ export function mezclarPlanes(guardados: unknown): PlanOpcion[] {
     }
     // Los planes guardados antes de la matriz oficial no traen estos campos: rigen los oficiales
     const textoO = (valor: unknown, porDefecto: string) => (typeof valor === 'string' ? valor : porDefecto);
+    const resumen =
+      oficial.id === 'gex' &&
+      guardado.resumen === 'Programa único del año: 8 meses desde el 4 de enero, con clases en vivo los viernes de 7 a 10 p. m.'
+        ? oficial.resumen
+        : textoO(guardado.resumen, oficial.resumen);
     const requisitos = oficial.id === 'convalidacion'
       ? oficial.requisitos
       : (Array.isArray(guardado.requisitos) ? guardado.requisitos : oficial.requisitos);
@@ -581,6 +586,7 @@ export function mezclarPlanes(guardados: unknown): PlanOpcion[] {
     return {
       ...oficial,
       ...guardado,
+      resumen,
       acento: sinVioleta(typeof guardado.acento === 'string' ? guardado.acento : oficial.acento),
       insignia,
       requisitos,

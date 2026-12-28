@@ -14,7 +14,7 @@ const vite = await createServer({
 after(() => vite.close());
 const { default: MenuOpciones } = await vite.ssrLoadModule('/src/components/MenuOpciones.tsx');
 const { responderSobreAcreditacion } = await vite.ssrLoadModule('/src/components/CinfAgentChat.tsx');
-const { PLANES_COMPUTACION, estaPlazoVencido, urlPreinscripcionWhatsApp } = await vite.ssrLoadModule('/src/data/planesComputacion.ts');
+const { PLANES_COMPUTACION, estaPlazoVencido, mezclarPlanes, urlPreinscripcionWhatsApp } = await vite.ssrLoadModule('/src/data/planesComputacion.ts');
 const limite = '2026-12-25T23:59';
 const cerrados = PLANES_COMPUTACION.map((p) => ({ ...p, fechaLimite: limite }));
 const menu = (planes, plan = null) => renderToStaticMarkup(createElement(MenuOpciones, { planes, plan, estudiante: null }));
@@ -60,7 +60,7 @@ test('el borrador de cada opción conserva el mensaje completo y el nombre de la
   };
   assert.equal(mensaje('gex'), `COMPROMISO DE PREINSCRIPCIÓN
 
-Yo, ${nombre}, manifiesto mi interés en preinscribirme en el curso Computación para Gente con Experiencia, cuyo inicio está previsto para el 04 de enero.`);
+Yo, ${nombre}, manifiesto mi interés en preinscribirme en el curso Computación para Gente con Experiencia, cuyo inicio está previsto para el 08 de enero.`);
   assert.equal(mensaje('validacion'), `PREINSCRIPCIÓN PARA EVALUACIÓN DOCUMENTARIA
 
 Yo, ${nombre}, manifiesto mi interés en iniciar el proceso de preinscripción para la validación de mi documentación académica, considerando que cuento con el título de Técnico Profesional en Computación.
@@ -90,4 +90,22 @@ test('una ampliación de GEX solo habilita el plan elegido en el panel', (t) => 
   assert.deepEqual(enlacesWhatsApp(menu(planes)), planes.filter((p) => p.id !== 'gex').map((p) => urlPreinscripcionWhatsApp(p.id)));
   assert.match(menu(planes, 'gex'), /id="gex-celular"/);
   assert.match(responderSobreAcreditacion('¿Cómo me inscribo a validación?', planes), /plazo de inscripción finalizó/);
+});
+
+test('Programa GEX muestra el 8 de enero de 2027 como inicio y actualiza el resumen anterior guardado', () => {
+  const html = menu(cerrados);
+  assert.match(html, /8 ene 2027/);
+  assert.match(html, /viernes 8 de enero de 2027/);
+
+  const mezclados = mezclarPlanes([
+    { id: 'gex', resumen: 'Programa único del año: 8 meses desde el 4 de enero, con clases en vivo los viernes de 7 a 10 p. m.' },
+  ]);
+  const gex = mezclados.find((p) => p.id === 'gex');
+  assert.match(gex.resumen, /8 de enero/);
+  assert.equal(gex.programa.inicio, '2027-01-08');
+
+  const respuesta = responderSobreAcreditacion('¿Cuándo inicia GEX?', mezclados);
+  assert.match(respuesta, /8 de enero/);
+  assert.match(respuesta, /viernes 8 de enero de 2027/);
+  assert.doesNotMatch(respuesta, /4 de enero/);
 });
