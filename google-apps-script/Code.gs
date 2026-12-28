@@ -27,6 +27,28 @@ const HEADERS = [
   'Estado',
 ];
 
+// El webhook también recibe envíos directos. Verificar el plazo antes de tocar Drive,
+// sin enviar datos del estudiante ni confiar en la fecha escrita por el navegador.
+function exigirPlazoGex(tramite) {
+  const respuesta = UrlFetchApp.fetch('https://informatica-uss.vercel.app/api/gex/config');
+  const config = JSON.parse(respuesta.getContentText());
+  if (!config.success || !config.data || !Array.isArray(config.data.planes) || !config.registroAbierto) {
+    throw new Error('No se pudo verificar el plazo de inscripción.');
+  }
+
+  // La hoja recibe el nombre que genera construirFilaSolicitud, con la entrevista opcional.
+  const opciones = config.data.planes.filter((plan) => {
+    if (plan.id === 'convalidacion') return tramite === 'Convalidación de Cursos';
+    const nombre = plan.nombre.replace(/\n+/g, ' ') + ' (Examen)';
+    return tramite === nombre || (plan.id === 'validacion' && tramite.startsWith(nombre + ' · Entrevista: '));
+  });
+  if (opciones.length !== 1) throw new Error('No se pudo identificar el trámite GEX.');
+
+  if (config.registroAbierto[opciones[0].id] !== true) {
+    throw new Error('El plazo para registrar solicitudes en esta opción ya finalizó.');
+  }
+}
+
 /**
  * Endpoint POST que recibe la solicitud desde el Portal GEX USS (uss-gex)
  */
@@ -39,6 +61,8 @@ function doPost(e) {
     }
 
     const data = JSON.parse(e.postData.contents);
+    const tramite = data['Trámite / Plan'] || data['Plan Seleccionado'] || '';
+    exigirPlazoGex(tramite);
     // Dos inscripciones a la vez no deben pisarse la fila ni crear dos hojas
     const candado = LockService.getScriptLock();
     candado.waitLock(20000);
@@ -69,7 +93,6 @@ function doPost(e) {
     const escuela = data['Escuela'] || data['Escuela Profesional'] || '—';
     const celular = data['Celular / WhatsApp'] || data['Celular'] || '';
     const correo = data['Correo'] || data['Correo Institucional'] || '';
-    const tramite = data['Trámite / Plan'] || data['Plan Seleccionado'] || '';
     const adjunto = data['Documento Adjunto'] || data['Archivo Adjunto'] || '';
     const estado = data['Estado'] || data['Estado Solicitud'] || 'Registrado';
 

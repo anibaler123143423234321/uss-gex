@@ -311,7 +311,7 @@ export const PLANES_COMPUTACION: PlanOpcion[] = [
     etapas: [],
     requisitos: [
       'Entrevista previa con el Centro de Informática',
-      'Presentar la solicitud formal hasta el 25 de diciembre',
+      'Presentar la solicitud formal dentro del plazo indicado',
       'Realizar el pago de las tasas administrativas vigentes',
       'No estar matriculado en el curso de acreditación',
     ],
@@ -469,14 +469,13 @@ export function formatearInicio(iso: string): string {
   return fecha.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
 }
 
+/** Misma regla que la API GEX. El panel guarda la hora de Lima (UTC−5) sin zona. */
 export function estaPlazoVencido(fechaIso?: string): boolean {
-  if (!fechaIso) return false;
-  try {
-    const d = new Date(fechaIso);
-    return !isNaN(d.getTime()) && Date.now() > d.getTime();
-  } catch {
-    return false;
-  }
+  const local = fechaIso?.trim();
+  if (!local || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return true;
+  const fecha = new Date(`${local}Z`);
+  if (Number.isNaN(fecha.getTime()) || !fecha.toISOString().startsWith(local)) return true;
+  return Date.now() > Date.parse(`${local}-05:00`);
 }
 
 
@@ -497,6 +496,39 @@ export const CONTACTO_CINF = {
   direccion: 'Elías Aguirre N.° 933, 1.er piso — Chiclayo',
   horario: 'Lunes a viernes · 8:00 a. m. – 1:00 p. m. y 2:00 p. m. – 6:00 p. m. | Sábados · 9:00 a. m. – 12:00 p. m.',
 };
+
+/** Número exclusivo para la preinscripción fuera de plazo. WhatsApp abre un borrador editable. */
+const WHATSAPP_PREINSCRIPCION = 'https://wa.me/51951450581';
+
+export function urlPreinscripcionWhatsApp(plan: PlanOpcionId, nombres?: string): string {
+  const nombre = nombres?.trim().replace(/\s+/g, ' ') || '[Apellidos y nombres]';
+  let mensaje: string;
+  switch (plan) {
+    case 'gex':
+      mensaje = `COMPROMISO DE PREINSCRIPCIÓN
+
+Yo, ${nombre}, manifiesto mi interés en preinscribirme en el curso Computación para Gente con Experiencia, cuyo inicio está previsto para el 04 de enero.`;
+      break;
+    case 'validacion':
+      mensaje = `PREINSCRIPCIÓN PARA EVALUACIÓN DOCUMENTARIA
+
+Yo, ${nombre}, manifiesto mi interés en iniciar el proceso de preinscripción para la validación de mi documentación académica, considerando que cuento con el título de Técnico Profesional en Computación.
+
+Me comprometo a presentar la documentación necesaria para su revisión y evaluación correspondiente.`;
+      break;
+    case 'convalidacion':
+      mensaje = `PREINSCRIPCIÓN PARA CONVALIDACIÓN
+
+Yo, ${nombre}, manifiesto mi interés en preinscribirme para la convalidación de mis estudios de Computación. Quisiera saber qué documentos debo presentar.`;
+      break;
+    case 'protech':
+      mensaje = `PREINSCRIPCIÓN PARA PROTECH XP
+
+Yo, ${nombre}, manifiesto mi interés en preinscribirme en PROTECH XP. Quisiera conocer los cursos y horarios disponibles para mi carrera.`;
+      break;
+  }
+  return `${WHATSAPP_PREINSCRIPCION}?text=${encodeURIComponent(mensaje)}`;
+}
 
 /** Consulta pública de cursos y secciones del CINF (proyecto uss-consulta-curso, servido por el portal) */
 export const URL_CONSULTA_CURSOS = 'https://informatica-uss.vercel.app/consulta-cursos';

@@ -131,7 +131,7 @@ function getEstadoBadgeInfo(sol: SolicitudEstadoEstudiante) {
   }
   if (sol.resultado === 'no_aprobado') {
     return {
-      texto: 'No aprobó · Habilitado nuevo registro',
+      texto: 'No aprobó',
       estilo: 'bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100',
       Icon: XCircle,
     };

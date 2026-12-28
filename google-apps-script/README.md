@@ -53,6 +53,8 @@ Este script permite que cada vez que un estudiante haga clic en **"Inscribirme"*
 
 ## Si cambias `Code.gs`
 
+Publica primero el backend de CINF y comprueba que la [configuración pública de GEX](https://informatica-uss.vercel.app/api/gex/config) incluya `registroAbierto` para las cuatro opciones. Al publicar el script, autoriza el acceso a servicios externos si Google lo solicita. El script consulta el estado del plazo por `UrlFetchApp` sin enviar datos del estudiante. Si el plazo vence antes de que llegue la copia a Drive o no se puede consultar la configuración, la solicitud que ya aceptó la API se conserva en el panel y queda sin copia en la hoja.
+
 Pegar el código nuevo no basta: la URL `/exec` sigue ejecutando la versión publicada. Ve a **Implementar > Gestionar implementaciones > ✏️ Editar > Versión: Nueva versión > Implementar**. La URL no cambia.
 
 ## Comprobar que funciona

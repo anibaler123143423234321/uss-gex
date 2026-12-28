@@ -15,6 +15,7 @@ import {
   PLANES_COMPUTACION,
   POLITICAS_GEX,
   LEYENDA_PAGO,
+  estaPlazoVencido,
   formatearFechaLimite,
   formatearInicio,
   type PlanOpcion,
@@ -320,7 +321,13 @@ function fichaPlan(plan: PlanOpcion): string {
 const plazosPorPlan = (planes: PlanOpcion[]) =>
   planes.map((p) => `• **${p.nombre.replace(/\n+/g, ' ')}:** ${formatearFechaLimite(p.fechaLimite)}`).join('\n');
 
-const COMO_INSCRIBIRSE = 'Para registrarte entra a **Menú de opciones**, elige la opción y pulsa su botón (Inscripción, Entrevista, Solicitud o Ver horarios).';
+function avisoInscripcion(planes: PlanOpcion[]) {
+  const aviso = planes.every((p) => estaPlazoVencido(p.fechaLimite))
+    ? '**El plazo de inscripción finalizó.** Si ya presentaste una solicitud, puedes consultar su estado en tu ficha.'
+    : 'Entra al **Menú de opciones** y elige una opción con plazo vigente para registrarte.';
+  if (!planes.some((p) => estaPlazoVencido(p.fechaLimite))) return aviso;
+  return `${aviso}\n\nPara solicitar una preinscripción fuera de plazo, abre el **Menú de opciones** y pulsa **Preinscripción por WhatsApp** en la tarjeta que te interesa. Revisa el mensaje y envíalo desde WhatsApp.`;
+}
 
 /** Responde preguntas sobre las formas de acreditar; null si la consulta no trata de eso */
 export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[]): string | null {
@@ -330,7 +337,10 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
 
   // Temas transversales primero: "plazo de la validación" pregunta por el plazo, no por la validación
   if (tiene('plazo', 'fecha limite', 'hasta cuando', 'cuando vence')) {
-    return `📅 **Plazo para presentar la solicitud**\n${plazosPorPlan(planes)}\n\n${COMO_INSCRIBIRSE}`;
+    return `📅 **Plazo para presentar la solicitud**\n${plazosPorPlan(planes)}\n\n${avisoInscripcion(planes)}`;
+  }
+  if (tiene('cuando pago', 'cuando se paga', 'cuando debo pagar', 'pago primero', 'pagar primero', 'antes de pagar', 'comprobante', 'voucher')) {
+    return `💳 **¿Cuándo se paga?**\n• **Validación:** pagas antes de rendir el examen (una vez aprobada la entrevista).\n• **Convalidación:** para realizar el pago, primero se procederá con la revisión de la documentación presentada. De encontrarse todo conforme, se le notificará mediante correo electrónico para que pueda efectuar el pago correspondiente y, posteriormente, proceder con la convalidación.\n\nSi ya realizaste el pago, puedes subir tu comprobante al inscribirte (es opcional).`;
   }
   if (tiene('certificado', 'constancia', 'diploma')) {
     const lineas = planes.map(
@@ -344,24 +354,24 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
 
   if (tiene('convalid', 'titulo tecnico', 'titulo profesional tecnico')) {
     const p = plan('convalidacion');
-    return p ? `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}` : null;
+    return p ? `${fichaPlan(p)}\n\n${avisoInscripcion([p])}` : null;
   }
   if (tiene('validacion', 'validar', 'examen', 'sin cursar', 'experiencia laboral', 'entrevista')) {
     const p = plan('validacion');
-    return p ? `${fichaPlan(p)}\n\nEmpieza con una entrevista previa; luego rindes el examen de certificación, sin llevar clases.\n\n${COMO_INSCRIBIRSE}` : null;
+    return p ? `${fichaPlan(p)}\n\nDespués de la entrevista previa rindes el examen de certificación, sin llevar clases.\n\n${avisoInscripcion([p])}` : null;
   }
   // Antes que PROTECH: "¿qué horario tiene el GEX?" pregunta por el GEX, no por los horarios de PROTECH
   if (tiene('gex', 'viernes', 'cuando empieza', 'cuando inicia', 'fecha de inicio')) {
     const p = plan('gex');
-    if (p) return `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}`;
+    if (p) return `${fichaPlan(p)}\n\n${avisoInscripcion([p])}`;
   }
   if (tiene('protech', 'ruta', 'taller de certificacion', 'mos', 'horario')) {
     const p = plan('protech');
-    return p ? `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}` : null;
+    return p ? `${fichaPlan(p)}\n\n${avisoInscripcion([p])}` : null;
   }
   if (tiene('gex', 'curso de acreditacion', 'cisco', 'netacad', 'etapa', 'cronograma', 'zoom', 'aula', 'master')) {
     const p = plan('gex');
-    return p ? `${fichaPlan(p)}\n\n${COMO_INSCRIBIRSE}` : null;
+    return p ? `${fichaPlan(p)}\n\n${avisoInscripcion([p])}` : null;
   }
 
   if (tiene('costo', 'precio', 'cuanto', 'pago', 'pagar', 'tasa', 'inversion', 'cuota')) {
@@ -374,10 +384,10 @@ export function responderSobreAcreditacion(consulta: string, planes: PlanOpcion[
       .map((p) => `**${p.nombre.replace(/\n+/g, ' ')}:**\n${p.requisitos.map((r) => `• ${r}`).join('\n')}`)
       .join('\n\n');
   }
-  if (tiene('cuando pago', 'pago primero', 'pagar primero', 'antes de pagar', 'comprobante', 'voucher')) {
-    return `💳 **¿Cuándo se paga?**\nPrimero te inscribes y subes tus documentos. El Centro de Informática revisa tu solicitud y se programa el pago de la tasa; recién ahí pagas.\n• **Validación:** pagas antes de rendir el examen.\n• **Convalidación:** pagas después de que se verifican tus documentos.\n\nSi ya pagaste, puedes subir tu comprobante al inscribirte (es opcional).`;
-  }
-  if (tiene('inscrib', 'registr', 'matricul', 'adjunt', 'archivo', 'documento', 'subir')) {
+  if (tiene('inscrib', 'inscrip', 'registr', 'matricul', 'adjunt', 'archivo', 'documento', 'subir')) {
+    if (planes.every((p) => estaPlazoVencido(p.fechaLimite))) {
+      return `${avisoInscripcion(planes)}\n\n${plazosPorPlan(planes)}`;
+    }
     return `📝 **Cómo te inscribes**\n1. Entra a **Menú de opciones**.\n2. Elige tu forma de acreditar y pulsa **Inscribirme**.\n3. Deja tu celular; en validación y convalidación sube además cada documento requerido (PDF, JPG o PNG, hasta 5 MB cada uno).\n\nEl Centro de Informática recibe tu solicitud, programa el pago y te contacta por WhatsApp o correo.\n\n**Plazos:**\n${plazosPorPlan(planes)}`;
   }
   if (tiene('opcion', 'forma', 'acredit', 'como hago', 'que puedo')) {

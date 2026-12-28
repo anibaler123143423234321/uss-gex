@@ -119,16 +119,6 @@ export const accesoService = {
     return resumenPendiente;
   },
 
-  /** Acceso directo temporal sin envío ni validación de código por correo. */
-  async ingresar(identificador: string): Promise<EstudianteGEX> {
-    const data = await pedir<{ token: string; expiraEn: string; estudiante: EstudianteGEX }>('/ingresar', {
-      body: { identificador: identificador.trim() },
-    });
-    sesionEnMemoria = { token: data.token, expiraEn: data.expiraEn };
-    guardarSesion(sesionEnMemoria);
-    return data.estudiante;
-  },
-
   solicitarCodigo: (identificador: string) =>
     pedir<CodigoEnviado>('/solicitar-codigo', { body: { identificador: identificador.trim() } }),
 

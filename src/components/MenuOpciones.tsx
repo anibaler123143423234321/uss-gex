@@ -8,6 +8,7 @@ import {
   Clock,
   Loader2,
   MailCheck,
+  MessageCircle,
   Monitor,
   AlertCircle,
   Paperclip,
@@ -42,6 +43,7 @@ import {
   type PlanOpcion,
   type PlanOpcionId,
   urlHorariosDeEscuela,
+  urlPreinscripcionWhatsApp,
   formatearInicio,
   type ProgramaFijo,
 } from '../data/planesComputacion';
@@ -237,6 +239,7 @@ export default function MenuOpciones({
   }
 
   const nombre = estudiante ? primerNombre(estudiante.nombres) : '';
+  const registroCerrado = planes.every((p) => estaPlazoVencido(p.fechaLimite));
   // Las 4 tarjetas reservan tantas filas como la que más trae, para que la matriz quede alineada
   const filasIncluye = Math.max(1, ...planes.map((p) => normalizarIncluye(p.incluye, p.id).length));
 
@@ -269,6 +272,14 @@ export default function MenuOpciones({
           {badge}
         </span>
       </div>
+
+      {registroCerrado && (
+        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
+          <strong>El plazo de inscripción finalizó.</strong>{' '}
+          {!solicitudAprobadaGlobal && 'Para solicitar una preinscripción, elige una opción y envía el mensaje por WhatsApp. '}
+          Si ya presentaste una solicitud, puedes consultar su estado en tu ficha.
+        </p>
+      )}
 
       {/* Aviso superior cuando el estudiante ya tiene una solicitud registrada o fue habilitado tras No aprobar */}
       {estudiante && !cargandoSolicitudes && solicitudesActivas.length > 0 && (
@@ -359,7 +370,7 @@ export default function MenuOpciones({
         </section>
       )}
 
-      {estudiante && !cargandoSolicitudes && solicitudesActivas.length === 0 && solicitudesNoAprobadas.length > 0 && (
+      {!registroCerrado && estudiante && !cargandoSolicitudes && solicitudesActivas.length === 0 && solicitudesNoAprobadas.length > 0 && (
         <section
           aria-label="Habilitado para nueva solicitud"
           className="rounded-2xl bg-white ring-1 ring-amber-200 shadow-xs px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
@@ -377,7 +388,7 @@ export default function MenuOpciones({
                 <strong className="font-semibold text-slate-800">
                   {solicitudesNoAprobadas.map((s) => nombreCortoPlan(planes, s.plan)).join(' y ')}
                 </strong>{' '}
-                figura como <strong className="font-semibold text-rose-700">No aprobado</strong>. Elige nuevamente esa u otra opción para volver a postular.
+                figura como <strong className="font-semibold text-rose-700">No aprobado</strong>. Puedes volver a postular en las opciones con plazo vigente.
               </p>
             </div>
           </div>
@@ -395,6 +406,7 @@ export default function MenuOpciones({
             <TarjetaPlan
               key={p.id}
               plan={p}
+              nombres={estudiante?.nombres}
               numero={i + 1}
               filas={filasIncluye}
               solicitud={solicitudPorPlan.get(p.id)}
@@ -468,7 +480,7 @@ function PrecioPlan({ plan }: { plan: PlanOpcion }) {
         </p>
       )}
       <p className={`mt-1 text-sm font-semibold text-center ${estaPlazoVencido(plan.fechaLimite) ? 'text-rose-600' : 'text-slate-700'}`}>
-        {estaPlazoVencido(plan.fechaLimite) ? 'Plazo finalizado' : 'Solicitudes'} {plazoSinCorte(formatearFechaLimite(plan.fechaLimite))}
+        Solicitudes {plazoSinCorte(formatearFechaLimite(plan.fechaLimite))} (hora de Perú)
       </p>
       {plan.programa && (
         <div className="mt-3 w-full">
@@ -844,9 +856,31 @@ function DatosMatriz({ plan, compacto = false }: { plan: PlanOpcion; compacto?: 
   );
 }
 
+function EnlacePreinscripcion({ plan, nombres }: { plan: PlanOpcion; nombres?: string }) {
+  return (
+    <div className="mt-5 self-end w-full flex flex-col gap-2">
+      <p className="text-xs leading-snug text-center text-slate-600">
+        {!nombres?.trim() && 'Completa tus apellidos y nombres. '}
+        {plan.id === 'validacion' ? 'Revisa la declaración sobre tu título técnico antes de enviar.' : 'Revisa el mensaje antes de enviarlo.'}
+      </p>
+      <a
+        href={urlPreinscripcionWhatsApp(plan.id, nombres)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Preinscripción por WhatsApp para ${plan.nombre.replace(/\n+/g, ' ')}`}
+        className="gex-btn inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2 min-h-11 text-center text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+      >
+        <MessageCircle aria-hidden="true" className="w-4 h-4 shrink-0" />
+        Preinscripción por WhatsApp
+      </a>
+    </div>
+  );
+}
+
 /** Tarjeta de un plan en la lista: en xl ocupa todas las filas compartidas del subgrid */
 function TarjetaPlan({
   plan,
+  nombres,
   numero,
   filas,
   solicitud,
@@ -856,6 +890,7 @@ function TarjetaPlan({
   onVerDetallesPago,
 }: {
   plan: PlanOpcion;
+  nombres?: string;
   numero: number;
   filas: number;
   solicitud?: SolicitudEstadoEstudiante;
@@ -1019,30 +1054,30 @@ function TarjetaPlan({
           );
         }
 
+        if (vencido && !yaAcreditoOtra) return <EnlacePreinscripcion plan={plan} nombres={nombres} />;
+
         return (
           <button
             type="button"
-            disabled={vencido || yaAcreditoOtra}
+            disabled={yaAcreditoOtra}
             onClick={onElegir}
             className={`mt-5 self-end h-11 w-full rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition ${
-              vencido || yaAcreditoOtra
+              yaAcreditoOtra
                 ? 'bg-slate-100 text-slate-500 cursor-not-allowed ring-1 ring-slate-200'
                 : destacado
                   ? 'text-white hover:brightness-110 cursor-pointer'
                   : 'bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50 hover:ring-slate-400 cursor-pointer'
             } focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-uss-blue`}
-            style={destacado && !vencido && !yaAcreditoOtra ? { backgroundColor: plan.acento } : undefined}
+            style={destacado && !yaAcreditoOtra ? { backgroundColor: plan.acento } : undefined}
           >
-            {vencido
-              ? 'Plazo finalizado'
-              : yaAcreditoOtra
-                ? 'Ya acreditaste'
-                : noAprobada
-                  ? 'Registrar nueva solicitud'
-                  : observada
-                    ? 'Volver a registrar'
-                    : (plan.textoBoton || 'Inscripción')}
-            {!vencido && !yaAcreditoOtra && <ArrowRight className="w-4 h-4" />}
+            {yaAcreditoOtra
+              ? 'Ya acreditaste'
+              : noAprobada
+                ? 'Registrar nueva solicitud'
+                : observada
+                  ? 'Volver a registrar'
+                  : (plan.textoBoton || 'Inscripción')}
+            {!yaAcreditoOtra && <ArrowRight className="w-4 h-4" />}
           </button>
         );
       })()}
@@ -1417,6 +1452,7 @@ function RegistroPlan({
   const [autoriza, setAutoriza] = useState(false);
   const [enviando, setEnviando] = useState<'' | 'subiendo' | 'registrando'>('');
   const [recienEnviada, setRecienEnviada] = useState(false);
+  const [plazoRechazado, setPlazoRechazado] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [modalPago, setModalPago] = useState(false);
   const [tabPago, setTabPago] = useState<TabGuiaPago>('bancos');
@@ -1427,6 +1463,7 @@ function RegistroPlan({
   const solicitudNoAprobada = solicitudExistente?.resultado === 'no_aprobado' ? solicitudExistente : null;
   const solicitudObservada = solicitudExistente?.estado === 'rechazada' ? solicitudExistente : null;
   const yaRegistrada = Boolean(solicitudActiva) || Boolean(solicitudAprobadaGlobal) || recienEnviada;
+  const plazoCerrado = estaPlazoVencido(plan.fechaLimite) || plazoRechazado === plan.fechaLimite;
 
   const abrirGuiaPago = (tab: TabGuiaPago = 'bancos', conPlan = false) => {
     setTabPago(tab);
@@ -1515,6 +1552,11 @@ function RegistroPlan({
 
   const enviar = async (ev: FormEvent) => {
     ev.preventDefault();
+    // La pestaña pudo quedar abierta al vencer el plazo, antes de la próxima actualización.
+    if (estaPlazoVencido(plan.fechaLimite)) {
+      setPlazoRechazado(plan.fechaLimite ?? '');
+      return;
+    }
     const problema = validar();
     setError(problema);
     if (problema || !alumno) return;
@@ -1534,6 +1576,7 @@ function RegistroPlan({
           const resSubida = await subirAdjunto(archivo);
           adjuntos.push({ clave: doc.clave, etiqueta: doc.etiqueta, ...resSubida });
         } catch (errSubida) {
+          if (errSubida instanceof ErrorAcceso && errSubida.status === 403) throw errSubida;
           console.warn('[GEX] Advertencia al subir adjunto a Supabase:', errSubida);
         }
 
@@ -1573,6 +1616,10 @@ function RegistroPlan({
       });
 
       // 2. Registrar en Supabase (tbl_gex_solicitudes)
+      if (estaPlazoVencido(plan.fechaLimite)) {
+        setPlazoRechazado(plan.fechaLimite ?? '');
+        return;
+      }
       setEnviando('registrando');
       await registrarSolicitud({
         celular: celular.trim(),
@@ -1619,7 +1666,9 @@ function RegistroPlan({
       setRecienEnviada(true);
       await onSolicitudRegistrada();
     } catch (e) {
-      if (e instanceof ErrorAcceso && e.status === 409) {
+      if (e instanceof ErrorAcceso && e.status === 403) {
+        setPlazoRechazado(plan.fechaLimite ?? '');
+      } else if (e instanceof ErrorAcceso && e.status === 409) {
         // El servidor detectó que ya existe una solicitud activa: sincronizamos la vista para evitar duplicados
         await onSolicitudRegistrada();
         setError('');
@@ -1807,6 +1856,19 @@ function RegistroPlan({
                 ) : null}
               </div>
             </div>
+          </section>
+        ) : plazoCerrado ? (
+          <section role="status" className="order-1 lg:order-2 bg-white rounded-2xl ring-1 ring-slate-200 p-6 sm:p-8">
+            <h2 className="text-lg font-extrabold text-slate-900">Plazo finalizado</h2>
+            <p className="mt-2 text-sm text-slate-600">Ya no se reciben nuevas solicitudes en el portal para esta opción.</p>
+            <EnlacePreinscripcion plan={plan} nombres={estudiante?.nombres} />
+            <button
+              type="button"
+              onClick={onVolver}
+              className="gex-btn mt-5 min-h-11 px-4 rounded-xl bg-uss-blue text-sm font-bold text-white cursor-pointer"
+            >
+              Volver al menú
+            </button>
           </section>
         ) : (
           <ContenedorRegistro

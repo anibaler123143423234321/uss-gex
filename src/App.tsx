@@ -10,7 +10,7 @@ import CinfAgentChat from './components/CinfAgentChat';
 import { accesoService, cerrarSesion, haySesion } from './services/accesoService';
 import { gexConfigService, DEFAULT_GEX_CONFIG, type GexPortalConfig } from './services/gexConfigService';
 import type { EstudianteGEX } from './types/estudiante';
-import type { PlanOpcionId } from './data/planesComputacion';
+import { estaPlazoVencido, type PlanOpcionId } from './data/planesComputacion';
 
 // Vista abierta en la pestaña: sobrevive a F5 y se borra al cerrar la pestaña.
 // La identidad no va aquí: la da el token de accesoService, que solo existe tras verificar el correo.
@@ -54,12 +54,13 @@ const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
  * las cuatro formas no se comparan por costo (una dura meses, otra es un trámite) y la cifra confundía.
  */
 function proximoPlazo(fechas: (string | undefined)[]): string | null {
-  const ahora = Date.now();
   const proxima = fechas
-    .map((f) => (f ? new Date(f) : null))
-    .filter((d): d is Date => !!d && !isNaN(d.getTime()) && d.getTime() > ahora)
-    .sort((a, b) => a.getTime() - b.getTime())[0];
-  return proxima ? `${proxima.getDate()} ${MESES_CORTOS[proxima.getMonth()]}` : null;
+    .filter((f): f is string => !!f && !estaPlazoVencido(f))
+    .map((f) => f.trim())
+    .sort()[0];
+  if (!proxima) return null;
+  const [, mes, dia] = proxima.slice(0, 10).split('-').map(Number);
+  return `${dia} ${MESES_CORTOS[mes - 1]}`;
 }
 
 export default function App() {
